@@ -23,6 +23,7 @@ xcuserdata/
 
 # Build artifacts & SwiftPM
 DerivedData/
+MailZ-CI.xcodeproj/
 build/
 .build/
 .swiftpm/

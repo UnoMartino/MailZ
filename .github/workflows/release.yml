@@ -26,12 +26,29 @@ jobs:
 
       - name: Select newest installed Xcode
         run: |
+          ls -d /Applications/Xcode*.app || true
           NEWEST_XCODE=$(find /Applications -maxdepth 1 -name "Xcode*.app" | sort -V | tail -n 1)
           if [ -n "$NEWEST_XCODE" ]; then
             sudo xcode-select -s "$NEWEST_XCODE/Contents/Developer"
           fi
           xcodebuild -version
           xcrun --show-sdk-version
+
+      - name: Prepare Xcode project
+        id: project
+        run: |
+          if xcodebuild -project MailZ.xcodeproj -list >/dev/null 2>&1; then
+            echo "project_path=MailZ.xcodeproj" >> "$GITHUB_OUTPUT"
+          else
+            echo "Runner Xcode cannot read project.xcproj directly; generating project.pbxproj with XcodeGen..."
+            brew install xcodegen
+            cp MailZ.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved /tmp/Package.resolved
+            rm -rf MailZ.xcodeproj
+            xcodegen generate --spec project.yml
+            mkdir -p MailZ.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+            cp /tmp/Package.resolved MailZ.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+            echo "project_path=MailZ.xcodeproj" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Resolve version and tag metadata
         id: meta
@@ -52,11 +69,12 @@ jobs:
 
       - name: Build MailZ (Release, ad-hoc signed)
         run: |
-          xcodebuild -project MailZ.xcodeproj \
+          xcodebuild -project "${{ steps.project.outputs.project_path }}" \
             -scheme MailZ \
             -configuration Release \
             -destination "generic/platform=macOS" \
             -derivedDataPath build \
+            MACOSX_DEPLOYMENT_TARGET=15.0 \
             MARKETING_VERSION="${{ steps.meta.outputs.version }}" \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             CODE_SIGN_STYLE=Manual \
