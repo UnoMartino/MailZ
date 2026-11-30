@@ -11,6 +11,18 @@
 
 **MailZ** is a native macOS desktop email client designed for speed, structured conversations, and customer support workflows. It combines full multi-account mail handling (IMAP, POP3, SMTP) with an integrated ticketing and helpdesk inspector, compound automation rules, a rich HTML composer backed by `WKWebView`, and an isolated SQLite local store.
 
+## Download & Installation
+
+1. Download the latest `MailZ-vX.Y.Z-macOS.zip` archive from the [GitHub Releases](https://github.com/UnoMartino/MailZ/releases) page.
+2. Unzip the archive and drag `MailZ.app` into `/Applications`.
+3. **First Launch (Ad-Hoc Signed Build & Gatekeeper)**:
+   Prebuilt GitHub Releases are ad-hoc signed without a paid Apple Developer ID certificate or Apple notarization, so macOS Gatekeeper will block the first launch when downloaded from the internet. Clear the quarantine attribute before opening:
+   ```bash
+   xattr -cr /Applications/MailZ.app
+   ```
+   Alternatively, try opening `MailZ.app` once, then approve it in **System Settings -> Privacy & Security -> Open Anyway**.
+4. **Keychain Note**: Ad-hoc builds automatically fall back to the standard macOS Login Keychain for storing account passwords. macOS may prompt to re-authorize Keychain access after replacing the app binary during updates unless you build locally using your own Apple signing certificate.
+
 ## Key Features
 
 ### Multi-Account Mail & Protocols
@@ -94,3 +106,33 @@ MailZ/
    xcodebuild -project MailZ.xcodeproj -scheme MailZ -configuration Debug build
    ```
 3. To archive or sign locally with your own Apple Developer account, update `DEVELOPMENT_TEAM` and `PRODUCT_BUNDLE_IDENTIFIER` in Xcode Signing & Capabilities.
+
+## Creating a Release
+
+Releases are built and published automatically via [`.github/workflows/release.yml`](.github/workflows/release.yml) without requiring a paid Apple Developer account:
+
+1. Commit and push your changes to `main`.
+2. Create and push a version tag starting with `v`:
+   ```bash
+   git tag -a v1.0.0 -m "MailZ v1.0.0"
+   git push origin v1.0.0
+   ```
+   You can also trigger the **Release macOS App** workflow manually from the GitHub **Actions** tab and specify the target tag.
+3. The workflow compiles `MailZ.app` in `Release` mode (ad-hoc signed), packages it into `MailZ-v1.0.0-macOS.zip` alongside a `.sha256` checksum, and publishes the GitHub Release.
+
+To package a local ad-hoc Release `.zip` manually without CI:
+
+```bash
+xcodebuild -project MailZ.xcodeproj \
+  -scheme MailZ \
+  -configuration Release \
+  -destination "generic/platform=macOS" \
+  -derivedDataPath build \
+  CODE_SIGN_STYLE=Manual \
+  DEVELOPMENT_TEAM="" \
+  CODE_SIGN_IDENTITY="-" \
+  CODE_SIGN_ENTITLEMENTS="" \
+  build
+
+ditto -c -k --sequesterRsrc --keepParent "build/Build/Products/Release/MailZ.app" "MailZ-macOS.zip"
+```
