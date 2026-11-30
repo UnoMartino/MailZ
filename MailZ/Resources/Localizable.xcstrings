@@ -1,0 +1,2700 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "" : {
+
+    },
+    "·" : {
+
+    },
+    "· %@" : {
+
+    },
+    "[%@]" : {
+
+    },
+    "{{agent_name}}" : {
+
+    },
+    "{{sender_email}}" : {
+
+    },
+    "{{sender_name}}" : {
+
+    },
+    "/keyword" : {
+
+    },
+    "%@ · %lld messages" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld messages"
+          }
+        }
+      }
+    },
+    "%@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "%@ <%@>" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ <%2$@>"
+          }
+        }
+      }
+    },
+    "%@:" : {
+
+    },
+    "%@:%lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@:%2$lld"
+          }
+        }
+      }
+    },
+    "%@. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@. %2$@"
+          }
+        }
+      }
+    },
+    "%lld" : {
+
+    },
+    "%lld drafts" : {
+
+    },
+    "%lld pt" : {
+
+    },
+    "%lld selected" : {
+
+    },
+    "1 hour" : {
+
+    },
+    "2 hours" : {
+
+    },
+    "3 hours" : {
+
+    },
+    "4 hours" : {
+
+    },
+    "8 hours" : {
+
+    },
+    "24 hours" : {
+
+    },
+    "About MailZ" : {
+
+    },
+    "Account Identity" : {
+
+    },
+    "account.auto_convert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatically convert incoming mail to tickets"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatycznie konwertuj przychodzące maile na tickety"
+          }
+        }
+      }
+    },
+    "account.demo_badge" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo"
+          }
+        }
+      }
+    },
+    "account.protocol.imap" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IMAP"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IMAP"
+          }
+        }
+      }
+    },
+    "account.protocol.pop3" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "POP3"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "POP3"
+          }
+        }
+      }
+    },
+    "account.tls.implicit" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSL / TLS"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSL / TLS"
+          }
+        }
+      }
+    },
+    "account.tls.none" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None (Insecure)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brak (Nieszyfrowane)"
+          }
+        }
+      }
+    },
+    "account.tls.starttls" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "STARTTLS"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "STARTTLS"
+          }
+        }
+      }
+    },
+    "action.add" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj"
+          }
+        }
+      }
+    },
+    "action.cancel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anuluj"
+          }
+        }
+      }
+    },
+    "action.compose" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Message"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nowa wiadomość"
+          }
+        }
+      }
+    },
+    "action.create_ticket" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create Ticket"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utwórz ticket"
+          }
+        }
+      }
+    },
+    "action.delete" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń"
+          }
+        }
+      }
+    },
+    "action.download" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pobierz"
+          }
+        }
+      }
+    },
+    "action.forward" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forward"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przekaż"
+          }
+        }
+      }
+    },
+    "action.load_demo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load Demo Workspace"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Załaduj dane demonstracyjne"
+          }
+        }
+      }
+    },
+    "action.load_remote_images" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load Remote Images"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Załaduj zdalne obrazki"
+          }
+        }
+      }
+    },
+    "action.mark_read" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark as Read"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oznacz jako przeczytane"
+          }
+        }
+      }
+    },
+    "action.mark_unread" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark as Unread"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oznacz jako nieprzeczytane"
+          }
+        }
+      }
+    },
+    "action.open_ticket" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Ticket"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz ticket"
+          }
+        }
+      }
+    },
+    "action.quick_look" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quick Look"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szybki podgląd"
+          }
+        }
+      }
+    },
+    "action.reply" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reply"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odpowiedz"
+          }
+        }
+      }
+    },
+    "action.reply_all" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reply All"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odpowiedz wszystkim"
+          }
+        }
+      }
+    },
+    "action.save" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zapisz"
+          }
+        }
+      }
+    },
+    "action.save_as" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save As..."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zapisz jako..."
+          }
+        }
+      }
+    },
+    "action.send" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyślij"
+          }
+        }
+      }
+    },
+    "action.sync" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronize"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronizuj"
+          }
+        }
+      }
+    },
+    "action.test_connection" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test Connection"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testuj połączenie"
+          }
+        }
+      }
+    },
+    "action.toggle_flag" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toggle Flag"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przełącz flagę"
+          }
+        }
+      }
+    },
+    "action.toggle_inspector" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toggle Ticket Inspector"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Panel szczegółów ticketu"
+          }
+        }
+      }
+    },
+    "Actions" : {
+
+    },
+    "Active Database" : {
+
+    },
+    "Active database: mailz-demo.sqlite" : {
+
+    },
+    "Add %@" : {
+
+    },
+    "Add Account" : {
+
+    },
+    "Add an IMAP/POP3 + SMTP account or load the demo workspace." : {
+
+    },
+    "Add canned responses in Settings." : {
+
+    },
+    "Add condition" : {
+
+    },
+    "Add Note" : {
+
+    },
+    "Adds the sending account's email address to CC on outgoing mail. Returning echo copies with the same Message-ID are automatically deduplicated." : {
+
+    },
+    "Agent Display Name" : {
+
+    },
+    "All" : {
+
+    },
+    "All Accounts" : {
+
+    },
+    "Always sent in CC (even if matching the From address). Incoming copies with the same Message-ID are automatically deduplicated to prevent ticket loops." : {
+
+    },
+    "Append ticket identifier [PREFIX - XXX] to outgoing ticket subjects" : {
+
+    },
+    "Apply Rules to Existing Messages" : {
+
+    },
+    "Archive" : {
+
+    },
+    "Assign Label" : {
+
+    },
+    "Attachments (%lld)" : {
+
+    },
+    "attribution.outlook.cc" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CC:"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DW:"
+          }
+        }
+      }
+    },
+    "attribution.outlook.from" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From:"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Od:"
+          }
+        }
+      }
+    },
+    "attribution.outlook.sent" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent:"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wysłano:"
+          }
+        }
+      }
+    },
+    "attribution.outlook.subject" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subject:"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temat:"
+          }
+        }
+      }
+    },
+    "attribution.outlook.to" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To:"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do:"
+          }
+        }
+      }
+    },
+    "attribution.simple_format" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On %@, %@ wrote:"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "W dniu %@, %@ napisał(a):"
+          }
+        }
+      }
+    },
+    "attribution.style.custom" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Własny"
+          }
+        }
+      }
+    },
+    "attribution.style.outlook" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outlook-style"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Styl Outlook"
+          }
+        }
+      }
+    },
+    "attribution.style.simple" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simple"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prosty"
+          }
+        }
+      }
+    },
+    "Auto" : {
+
+    },
+    "Auto-CC disabled" : {
+
+    },
+    "Auto-CC Self" : {
+
+    },
+    "Auto-CC: %@" : {
+
+    },
+    "Automatic" : {
+
+    },
+    "Automatic Support CC (Auto-DW)" : {
+
+    },
+    "Automatically add service/support address to CC on ticket replies" : {
+
+    },
+    "Automatically CC myself on outgoing emails" : {
+
+    },
+    "Automatically classify, prioritize, label, or convert incoming emails." : {
+
+    },
+    "BCC" : {
+
+    },
+    "BCC: %@" : {
+
+    },
+    "Block remote images in incoming emails by default" : {
+
+    },
+    "Blue" : {
+
+    },
+    "Category" : {
+
+    },
+    "CC:" : {
+
+    },
+    "CC: %@" : {
+
+    },
+    "Check spelling while typing" : {
+
+    },
+    "Cmd+Shift+V plain paste · /shortcut template" : {
+
+    },
+    "Collapse older" : {
+
+    },
+    "Color" : {
+
+    },
+    "Command Palette" : {
+
+    },
+    "Company" : {
+
+    },
+    "composer.attach" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attach File"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Załącz plik"
+          }
+        }
+      }
+    },
+    "composer.auto_cc_badge" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto-CC Active"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto-DW aktywne"
+          }
+        }
+      }
+    },
+    "composer.bcc" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BCC"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UDW"
+          }
+        }
+      }
+    },
+    "composer.cc" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CC"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DW"
+          }
+        }
+      }
+    },
+    "composer.from" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Od"
+          }
+        }
+      }
+    },
+    "composer.insert_template" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insert Template"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wstaw szablon"
+          }
+        }
+      }
+    },
+    "composer.no_signature" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Signature"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brak stopki"
+          }
+        }
+      }
+    },
+    "composer.signature" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signature"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopka"
+          }
+        }
+      }
+    },
+    "composer.subject" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subject"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temat"
+          }
+        }
+      }
+    },
+    "composer.ticket_next_status" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status After Send"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status po wysyłce"
+          }
+        }
+      }
+    },
+    "composer.to" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do"
+          }
+        }
+      }
+    },
+    "composer.window.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compose Message"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nowa wiadomość"
+          }
+        }
+      }
+    },
+    "Conditions" : {
+
+    },
+    "Contacts" : {
+
+    },
+    "Convert to Ticket automatically" : {
+
+    },
+    "Create colored SF Symbol labels for organizing tickets and email threads." : {
+
+    },
+    "Create HTML signatures for standard email or helpdesk ticket replies." : {
+
+    },
+    "Create reusable HTML canned responses triggered with /shortcut or Cmd+Shift+T." : {
+
+    },
+    "Custom Attribution Template" : {
+
+    },
+    "Dark Gray" : {
+
+    },
+    "Decrease Font Size" : {
+
+    },
+    "Default Font" : {
+
+    },
+    "Default Font & Typography" : {
+
+    },
+    "Default for Mail" : {
+
+    },
+    "Default for Tickets" : {
+
+    },
+    "Default Poll Interval" : {
+
+    },
+    "Default POP3 Synchronization" : {
+
+    },
+    "Default Server Deletion Policy" : {
+
+    },
+    "Default Size" : {
+
+    },
+    "Default Status After Agent Reply" : {
+
+    },
+    "Defaults" : {
+
+    },
+    "Delete" : {
+
+    },
+    "Delete %lld" : {
+
+    },
+    "Delete Account" : {
+
+    },
+    "Delete after %lld days" : {
+
+    },
+    "Delete All" : {
+
+    },
+    "Delete Draft" : {
+
+    },
+    "Demo" : {
+
+    },
+    "DEMO" : {
+
+    },
+    "Demo DB" : {
+
+    },
+    "Demo Mode (separate database)" : {
+
+    },
+    "Demo Mode & Database" : {
+
+    },
+    "demo.simulate.auto_cc_echo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simulate Auto-CC Echo (Deduplication)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symuluj echo Auto-DW (Deduplikacja)"
+          }
+        }
+      }
+    },
+    "demo.simulate.client_reopen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simulate Client Reply to Closed Ticket"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symuluj odpowiedź klienta na zamknięty ticket"
+          }
+        }
+      }
+    },
+    "demo.simulate.external_client" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simulate External Client Reply (Apple Mail)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symuluj odpowiedź z zewnętrznego klienta (Apple Mail)"
+          }
+        }
+      }
+    },
+    "Digits: %lld" : {
+
+    },
+    "Discard Draft" : {
+
+    },
+    "Display Name" : {
+
+    },
+    "Done" : {
+
+    },
+    "Download All" : {
+
+    },
+    "Drafts auto-save while composing messages." : {
+
+    },
+    "Edit Account..." : {
+
+    },
+    "Editing Behavior" : {
+
+    },
+    "Effective subject: %@" : {
+
+    },
+    "Email" : {
+
+    },
+    "Email Address" : {
+
+    },
+    "Enable Demo Mode (Demo DB)" : {
+
+    },
+    "Enabled" : {
+
+    },
+    "Expand all (%lld)" : {
+
+    },
+    "Export" : {
+
+    },
+    "Export .eml" : {
+
+    },
+    "Export Conversation" : {
+
+    },
+    "Export PDF / .eml..." : {
+
+    },
+    "Export vCard (.vcf)..." : {
+
+    },
+    "Export..." : {
+
+    },
+    "Filter by /shortcut or title" : {
+
+    },
+    "First / Last" : {
+
+    },
+    "First Name" : {
+
+    },
+    "Flag" : {
+
+    },
+    "Flag %lld" : {
+
+    },
+    "folder.archive" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archive"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archiwum"
+          }
+        }
+      }
+    },
+    "folder.drafts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drafts"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wersje robocze"
+          }
+        }
+      }
+    },
+    "folder.inbox" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inbox"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odebrane"
+          }
+        }
+      }
+    },
+    "folder.sent" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wysłane"
+          }
+        }
+      }
+    },
+    "folder.spam" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Junk"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spam"
+          }
+        }
+      }
+    },
+    "folder.trash" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trash"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kosz"
+          }
+        }
+      }
+    },
+    "Font Family" : {
+
+    },
+    "Font Size (pt)" : {
+
+    },
+    "Format" : {
+
+    },
+    "From: %@" : {
+
+    },
+    "Full history" : {
+
+    },
+    "Full Thread History" : {
+
+    },
+    "General, Reading & Sending" : {
+
+    },
+    "Global Default (%@)" : {
+
+    },
+    "Global SLA Threshold: %@" : {
+
+    },
+    "Green" : {
+
+    },
+    "Heading" : {
+
+    },
+    "Helpdesk Demo" : {
+
+    },
+    "Helpdesk Rules" : {
+
+    },
+    "Hide BCC" : {
+
+    },
+    "Hide inline" : {
+
+    },
+    "High & Urgent" : {
+
+    },
+    "Highlight Color" : {
+
+    },
+    "Host" : {
+
+    },
+    "https://example.com" : {
+
+    },
+    "Icon (SF Symbol)" : {
+
+    },
+    "Import vCard (.vcf)..." : {
+
+    },
+    "Inboxes" : {
+
+    },
+    "Include full chronological thread history using attribution settings" : {
+
+    },
+    "Include internal team notes" : {
+
+    },
+    "Incoming (%@)" : {
+
+    },
+    "Incoming Server" : {
+
+    },
+    "Increase Font Size" : {
+
+    },
+    "Insert Image into Signature" : {
+
+    },
+    "Insert Link" : {
+
+    },
+    "Insert Variable" : {
+
+    },
+    "inspector.internal_notes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Internal Notes (Hidden from Customer)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notatki wewnętrzne (niewidoczne dla klienta)"
+          }
+        }
+      }
+    },
+    "Jump to ticket, thread, contact, label, or action..." : {
+
+    },
+    "Junk" : {
+
+    },
+    "Keep in Inbox" : {
+
+    },
+    "Label Name" : {
+
+    },
+    "Label Properties" : {
+
+    },
+    "Labels" : {
+
+    },
+    "Large" : {
+
+    },
+    "Last Name" : {
+
+    },
+    "Line Spacing" : {
+
+    },
+    "Live Preview" : {
+
+    },
+    "Load More" : {
+
+    },
+    "Load older messages from server" : {
+
+    },
+    "Loading older messages..." : {
+
+    },
+    "Location" : {
+
+    },
+    "Mail" : {
+
+    },
+    "MailZ" : {
+
+    },
+    "MailZ Ready" : {
+
+    },
+    "Manage contacts, VIP flags, and vCard imports/exports." : {
+
+    },
+    "Mark %lld as Read" : {
+
+    },
+    "Mark %lld as Unread" : {
+
+    },
+    "Mark All as Read" : {
+
+    },
+    "Mark all as read per mailbox" : {
+
+    },
+    "Mark all messages as read for %@" : {
+
+    },
+    "Mark all messages in %@ as read" : {
+
+    },
+    "Mark All Read" : {
+
+    },
+    "Mark as Read" : {
+
+    },
+    "Mark as VIP Contact" : {
+
+    },
+    "Mark Entire Account as Read" : {
+
+    },
+    "Mark Folder as Read" : {
+
+    },
+    "Mark Inbox as Read" : {
+
+    },
+    "Match" : {
+
+    },
+    "Merge" : {
+
+    },
+    "Merge \"%@\" into the selected target thread. All messages, attachments, labels, and notes will be combined." : {
+
+    },
+    "Merge Into Selected" : {
+
+    },
+    "Merge Thread / Ticket" : {
+
+    },
+    "Merge with Thread..." : {
+
+    },
+    "Message" : {
+
+    },
+    "Message Not Found" : {
+
+    },
+    "message.send_undone" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending cancelled. Draft restored."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wysyłka anulowana. Przywrócono wersję roboczą."
+          }
+        }
+      }
+    },
+    "message.sent_banner" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Message sent."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiadomość została wysłana."
+          }
+        }
+      }
+    },
+    "Move to Folder" : {
+
+    },
+    "Name" : {
+
+    },
+    "name@domain.example" : {
+
+    },
+    "Needs Attention (SLA)" : {
+
+    },
+    "New Contact" : {
+
+    },
+    "Newest first" : {
+
+    },
+    "Newest message on top" : {
+
+    },
+    "No accounts configured" : {
+
+    },
+    "No change" : {
+
+    },
+    "No Conversations" : {
+
+    },
+    "No Drafts" : {
+
+    },
+    "No file attachments in this conversation." : {
+
+    },
+    "No helpdesk tickets match this filter." : {
+
+    },
+    "No internal notes yet." : {
+
+    },
+    "No labels assigned." : {
+
+    },
+    "No labels created" : {
+
+    },
+    "No Matching Commands" : {
+
+    },
+    "No Message Selected" : {
+
+    },
+    "No messages in this view." : {
+
+    },
+    "No messages match your search." : {
+
+    },
+    "No POP3 accounts configured." : {
+
+    },
+    "No Templates" : {
+
+    },
+    "No Thread Selected" : {
+
+    },
+    "No Tickets" : {
+
+    },
+    "No tickets match your search." : {
+
+    },
+    "None" : {
+
+    },
+    "Normal" : {
+
+    },
+    "Notes" : {
+
+    },
+    "Notifications & Dock Badge" : {
+
+    },
+    "of the following rules:" : {
+
+    },
+    "OK" : {
+
+    },
+    "Oldest first" : {
+
+    },
+    "Oldest message on top" : {
+
+    },
+    "Open Draft" : {
+
+    },
+    "Open in Helpdesk view" : {
+
+    },
+    "Open in New Window" : {
+
+    },
+    "Open in Window" : {
+
+    },
+    "Open Message in New Window" : {
+
+    },
+    "Open Thread in New Window" : {
+
+    },
+    "Orange" : {
+
+    },
+    "Original Colors" : {
+
+    },
+    "Outgoing (SMTP)" : {
+
+    },
+    "Outgoing Server (SMTP)" : {
+
+    },
+    "Paragraph Style" : {
+
+    },
+    "Password (stored in Keychain)" : {
+
+    },
+    "Paste" : {
+
+    },
+    "Paste as Quotation" : {
+
+    },
+    "Paste Options" : {
+
+    },
+    "Paste with Formatting" : {
+
+    },
+    "Paste without Formatting (Cmd+Shift+V)" : {
+
+    },
+    "Phone" : {
+
+    },
+    "Pink" : {
+
+    },
+    "Poll Interval" : {
+
+    },
+    "POP3 Accounts Configuration" : {
+
+    },
+    "POP3: %@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "POP3: %1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "pop3.delete.after_days" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After X Days"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po określonej liczbie dni"
+          }
+        }
+      }
+    },
+    "pop3.delete.immediately" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immediately After Download"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natychmiast po pobraniu"
+          }
+        }
+      }
+    },
+    "pop3.delete.never" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Never (Keep on Server)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nigdy (pozostaw na serwerze)"
+          }
+        }
+      }
+    },
+    "Port" : {
+
+    },
+    "Prefix ([TAG] Subject)" : {
+
+    },
+    "Preview" : {
+
+    },
+    "Preview All" : {
+
+    },
+    "Preview Subject" : {
+
+    },
+    "Priority" : {
+
+    },
+    "Priority (%lld)" : {
+
+    },
+    "Production" : {
+
+    },
+    "Protocol" : {
+
+    },
+    "Purple" : {
+
+    },
+    "Quick Command Palette (Cmd+K)" : {
+
+    },
+    "Quick Reply" : {
+
+    },
+    "Quick Reply All (Ticket)" : {
+
+    },
+    "Quoted" : {
+
+    },
+    "Raw HTML" : {
+
+    },
+    "Read" : {
+
+    },
+    "Rebuild and include full chronological thread history using attribution settings" : {
+
+    },
+    "Recent Conversations" : {
+
+    },
+    "Red" : {
+
+    },
+    "Remote images are blocked to protect privacy." : {
+
+    },
+    "Remove %@" : {
+
+    },
+    "Remove condition" : {
+
+    },
+    "Remove from server after %lld days" : {
+
+    },
+    "Remove Ticket Designation" : {
+
+    },
+    "Remove Ticket Designation (%lld)" : {
+
+    },
+    "Remove Ticket Designation?" : {
+
+    },
+    "Rendered Preview" : {
+
+    },
+    "Reply & Forward Attribution Style" : {
+
+    },
+    "Reply All active" : {
+
+    },
+    "Reset Demo Database" : {
+
+    },
+    "Reset to Default (Aptos, 12 pt)" : {
+
+    },
+    "Reveal" : {
+
+    },
+    "Rule Details" : {
+
+    },
+    "Rule Enabled" : {
+
+    },
+    "Rule Name" : {
+
+    },
+    "Run Rules Now" : {
+
+    },
+    "Scan older emails and apply enabled automation rules" : {
+
+    },
+    "Scope" : {
+
+    },
+    "Search mail, tickets, or contacts" : {
+
+    },
+    "Search target thread or ticket code..." : {
+
+    },
+    "Security" : {
+
+    },
+    "Security (TLS)" : {
+
+    },
+    "Select" : {
+
+    },
+    "Select a Contact" : {
+
+    },
+    "Select a conversation or ticket to view its thread, or load the demo workspace." : {
+
+    },
+    "Select a Label" : {
+
+    },
+    "Select a Signature" : {
+
+    },
+    "Select a Template" : {
+
+    },
+    "Select an Account" : {
+
+    },
+    "Select an Automation Rule" : {
+
+    },
+    "Send Error" : {
+
+    },
+    "Send Test Notification" : {
+
+    },
+    "Sending \"%@\" in %llds..." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sending \"%1$@\" in %2$llds..."
+          }
+        }
+      }
+    },
+    "Separator" : {
+
+    },
+    "Server Retention" : {
+
+    },
+    "Set Ticket Priority" : {
+
+    },
+    "Settings" : {
+
+    },
+    "settings.language.restart_hint" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes apply immediately across the app. Menu bar items update after restarting MailZ."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zmiany działają natychmiast w interfejsie. Pozycje paska menu zaktualizują się po ponownym uruchomieniu MailZ."
+          }
+        }
+      }
+    },
+    "settings.language.system" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System Default"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domyślny systemowy"
+          }
+        }
+      }
+    },
+    "settings.language.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Language"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Język"
+          }
+        }
+      }
+    },
+    "settings.tab.accounts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accounts"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konta"
+          }
+        }
+      }
+    },
+    "settings.tab.attribution" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attribution"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cytowanie"
+          }
+        }
+      }
+    },
+    "settings.tab.editor" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editor"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edytor"
+          }
+        }
+      }
+    },
+    "settings.tab.labels_rules" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Labels & Rules"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etykiety i Reguły"
+          }
+        }
+      }
+    },
+    "settings.tab.signatures" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTML Signatures"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopki HTML"
+          }
+        }
+      }
+    },
+    "settings.tab.sync" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "General & Sync"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ogólne / Synchronizacja"
+          }
+        }
+      }
+    },
+    "settings.tab.templates" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Templates"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szablony odpowiedzi"
+          }
+        }
+      }
+    },
+    "settings.tab.ticket_rules" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ticket Rules"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reguły Ticketów"
+          }
+        }
+      }
+    },
+    "Shortcut" : {
+
+    },
+    "Show inline" : {
+
+    },
+    "Show Original Email Colors" : {
+
+    },
+    "Show unread count on Dock icon" : {
+
+    },
+    "sidebar.all_tickets" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Tickets"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wszystkie tickety"
+          }
+        }
+      }
+    },
+    "sidebar.flagged" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flagged"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oznaczone flagą"
+          }
+        }
+      }
+    },
+    "sidebar.section.accounts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accounts"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konta"
+          }
+        }
+      }
+    },
+    "sidebar.section.helpdesk" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helpdesk"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helpdesk"
+          }
+        }
+      }
+    },
+    "sidebar.section.mail" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mail"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poczta"
+          }
+        }
+      }
+    },
+    "sidebar.unified_inbox" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unified Inbox"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wszystkie odebrane"
+          }
+        }
+      }
+    },
+    "Signature Name" : {
+
+    },
+    "signature.scope.account" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto"
+          }
+        }
+      }
+    },
+    "signature.scope.global" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Global"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Globalna"
+          }
+        }
+      }
+    },
+    "signature.scope.mail" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mail Client"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klient poczty"
+          }
+        }
+      }
+    },
+    "signature.scope.ticket" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helpdesk Tickets"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System ticketowy"
+          }
+        }
+      }
+    },
+    "Single Reply active" : {
+
+    },
+    "SLA Response Target" : {
+
+    },
+    "Small" : {
+
+    },
+    "SMTP Host" : {
+
+    },
+    "SMTP Password (stored in Keychain)" : {
+
+    },
+    "SMTP Username" : {
+
+    },
+    "Split into New Thread" : {
+
+    },
+    "Standard Email Thread" : {
+
+    },
+    "Status" : {
+
+    },
+    "Status (%lld)" : {
+
+    },
+    "Status & Helpdesk" : {
+
+    },
+    "Style" : {
+
+    },
+    "Subject tag disabled (RFC headers)" : {
+
+    },
+    "Subject tag: [%@]" : {
+
+    },
+    "Subject Ticket Tagging" : {
+
+    },
+    "Suffix (Subject [TAG])" : {
+
+    },
+    "Support / Service Email Address" : {
+
+    },
+    "Supports variables such as {{agent_name}}, {{sender_name}}, {{sender_email}}" : {
+
+    },
+    "Switch to Production Database" : {
+
+    },
+    "Switch to Production DB" : {
+
+    },
+    "Switching Demo Mode swaps between mailz.sqlite (production) and mailz-demo.sqlite (isolated demo workspace and attachments) without affecting real accounts or emails." : {
+
+    },
+    "Synchronizing..." : {
+
+    },
+    "System Font" : {
+
+    },
+    "System notifications for new emails" : {
+
+    },
+    "Tag Position" : {
+
+    },
+    "Team / Workstation Prefix" : {
+
+    },
+    "Template HTML" : {
+
+    },
+    "Template Title" : {
+
+    },
+    "Text Alignment" : {
+
+    },
+    "Text Color" : {
+
+    },
+    "The ticket record and its internal notes will be removed. The email thread stays in Mail and will not be auto-converted again." : {
+
+    },
+    "This conversation is not linked to a helpdesk ticket yet." : {
+
+    },
+    "Thread" : {
+
+    },
+    "Thread Matching Audit" : {
+
+    },
+    "Thread Message Order" : {
+
+    },
+    "Ticket" : {
+
+    },
+    "Ticket Actions" : {
+
+    },
+    "Ticket Reply Defaults" : {
+
+    },
+    "ticket.priority.high" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "High"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wysoki"
+          }
+        }
+      }
+    },
+    "ticket.priority.low" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Low"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niski"
+          }
+        }
+      }
+    },
+    "ticket.priority.normal" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Normal"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Normalny"
+          }
+        }
+      }
+    },
+    "ticket.priority.urgent" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Urgent"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilny"
+          }
+        }
+      }
+    },
+    "ticket.status.closed" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Closed"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamknięty"
+          }
+        }
+      }
+    },
+    "ticket.status.new" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nowy"
+          }
+        }
+      }
+    },
+    "ticket.status.open" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwarty"
+          }
+        }
+      }
+    },
+    "ticket.status.pending" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pending"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oczekujący"
+          }
+        }
+      }
+    },
+    "Tickets awaiting an agent response beyond this threshold are highlighted in Helpdesk and in Needs Attention (SLA). Can also be overridden per ticket." : {
+
+    },
+    "Title" : {
+
+    },
+    "To:" : {
+
+    },
+    "To: %@" : {
+
+    },
+    "Toggle message sort order" : {
+
+    },
+    "Trash" : {
+
+    },
+    "Undo Send" : {
+
+    },
+    "Undo Send Delay" : {
+
+    },
+    "Unflag %lld" : {
+
+    },
+    "Unread" : {
+
+    },
+    "Unticket" : {
+
+    },
+    "Updated" : {
+
+    },
+    "Use Adaptive Dark Mode" : {
+
+    },
+    "Use Reply All by default when replying from a ticket" : {
+
+    },
+    "Username" : {
+
+    },
+    "Value" : {
+
+    },
+    "Variables:" : {
+
+    },
+    "VIP" : {
+
+    },
+    "VIP Only" : {
+
+    },
+    "Visual WYSIWYG Editor" : {
+
+    },
+    "When disabled, MailZ identifies threads via X-MailZ-Ticket-ID, In-Reply-To, References, and content heuristics without modifying the email subject." : {
+
+    },
+    "Wykryto zmiany w cytowanej historii" : {
+
+    },
+    "Yellow" : {
+
+    }
+  },
+  "version" : "1.0"
+}

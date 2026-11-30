@@ -1,0 +1,66 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+
+# Xcode user-specific and generated files
+xcuserdata/
+*.xcuserstate
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.mode2v3
+!default.mode2v3
+*.perspectivev3
+!default.perspectivev3
+*.moved-aside
+*.xccheckout
+*.xcscmblueprint
+
+# Build artifacts & SwiftPM
+DerivedData/
+build/
+.build/
+.swiftpm/
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Exported macOS apps & archives
+/MailZ [0-9][0-9][0-9][0-9]-*/
+*.app/
+*.xcarchive/
+*.dmg
+*.pkg
+
+# Local tooling / editors
+buildServer.json
+.vscode/
+.idea/
+*.swp
+*~
+
+# Sensitive data, local databases, mail exports & certificates
+.env
+.env.*
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+*.eml
+*.mbox
+*.p12
+*.pem
+*.key
+*.cer
+*.crt
+*.mobileprovision
+*.provisionprofile
+*.log
+Secrets.xcconfig
+*.local.xcconfig

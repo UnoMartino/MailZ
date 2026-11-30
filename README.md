@@ -1,0 +1,96 @@
+<div align="center">
+  <img src="MailZ/Assets.xcassets/AppIconLogo.imageset/icon_256x256.png" alt="MailZ Logo" width="128" height="128" />
+  <h1>MailZ</h1>
+  <p><strong>Native macOS Email Client &amp; Integrated Helpdesk Workspace</strong></p>
+  <p>Built with Swift, SwiftUI, AppKit, WKWebView, and GRDB (SQLite).</p>
+</div>
+
+---
+
+## Overview
+
+**MailZ** is a native macOS desktop email client designed for speed, structured conversations, and customer support workflows. It combines full multi-account mail handling (IMAP, POP3, SMTP) with an integrated ticketing and helpdesk inspector, compound automation rules, a rich HTML composer backed by `WKWebView`, and an isolated SQLite local store.
+
+## Key Features
+
+### Multi-Account Mail & Protocols
+- **IMAP, POP3 & SMTP**: Direct protocol clients supporting Implicit TLS (`993`/`995`/`465`), STARTTLS, custom POP3 polling intervals, and configurable server deletion policies (`Never`, `Immediately`, `After X days`).
+- **MIME & RFC 2047 Support**: Native MIME parsing and construction, UTF-8 / RFC 2047 header encoding/decoding, inline `cid:` image extraction and rendering, and multi-attachment handling.
+- **Unified Inbox, Drafts & Undo Send**: Unified and per-account folder trees, automatic draft persistence, configurable Undo Send countdown, and a toggleable isolated Demo Mode backed by `mailz-demo.sqlite`.
+
+### Smart Threading & History Integrity
+- **Automatic & Manual Threading**: Subject and header-based thread matching alongside manual **Merge with Thread** and **Split Thread** operations.
+- **Quoted History Extraction**: Automatically separates quoted reply chains (including Outlook divider lines and localized header blocks) into clean, chronological message cards inside the thread timeline.
+- **History Tampering Detection**: Compares quoted reply history against previous messages in the thread, flags modifications in the UI, and automatically expands `Show quoted history` when discrepancies are detected.
+- **Full Thread History Rebuild**: Optional composer toggle (off by default) to rebuild the complete chronological conversation history using the configured attribution format when replying in merged or multi-turn threads.
+- **Pop-Out Windows & Export**: Open full threads or individual messages in dedicated windows and export threads for archival or sharing.
+
+### Rich HTML Composer & Editor Preferences
+- **Full macOS Typography**: Access every installed system font family (`NSFontManager`), pinned quick-access fonts (`Aptos`, `Helvetica Neue`, `Arial`, `Georgia`, `Times New Roman`, `Verdana`, `Courier New`, `Menlo`), exact `pt` sizing with `-`/`+` steppers and `8–72 pt` presets, and live toolbar state synchronized with the cursor position.
+- **Formatting & Paste Controls**: Paragraph styles (`Normal`, `H1`–`H3`, `Quote`, `Code Block`), inline formatting (`Bold`, `Italic`, `Underline`, `Strikethrough`), text/highlight colors, alignment, bulleted/numbered lists, link insertion, and paste options (**Paste with Formatting**, **Paste without Formatting** via `Cmd+Shift+V`, and **Paste as Quotation**).
+- **Templates & Scoped HTML Signatures**: Quick template insertion via popover or `/shortcut` triggers, plus visual/raw HTML signature editing scoped globally, per account, or separately for standard mail vs. helpdesk tickets.
+- **Dedicated Editor Settings Tab**: Configure default font family, font size in `pt`, line spacing, and spell checking (defaulting to **Aptos 12 pt**).
+
+### Adaptive Dark Mode & Attachments
+- **Smart Dark Mode**: Adapts dark foreground text, washed-out backgrounds, and harsh inline highlights in both the message reader and composer while preserving original colors upon send or via the one-click **Original Colors** toggle.
+- **Batch Attachment Actions**: **Preview All** (Quick Look) and **Download All** buttons available directly per message and in the right-hand inspector.
+
+### Integrated Helpdesk & Ticketing
+- **Ticket Workflow**: Convert any email thread into a tracked ticket with customizable subject tag formatting (prefix/suffix, digits, separator), statuses (`New`, `Open`, `Pending`, `Closed`), priorities (`Low`, `Normal`, `High`, `Urgent`), SLA evaluation badges, internal notes, and configurable auto-CC.
+
+### Labels & Compound Automation Rules
+- **Color Labels**: Create custom color labels, assign them via toolbar or list right-click menu with instant UI refresh, and filter conversations by label.
+- **Compound Rule Builder**: Multi-condition `AND` / `OR` filter editor inspired by Apple Music Smart Playlists, supporting retroactive execution across existing messages (`Apply Rules to Existing Messages`, `Cmd+Opt+L`).
+
+### Contacts, Notifications & Localization
+- **Contacts Directory**: Manage contacts with search and vCard export/serialization.
+- **Notifications & Dock Badge**: System notifications via `UNUserNotificationCenter` that automatically clear once a message is read, plus optional unread count badge on the Dock icon.
+- **Command Palette & Multi-Language UI**: Quick navigation and actions via `Cmd+K`, plus an in-app language switcher (`System Default`, `Polski`, `English`) in Settings.
+
+---
+
+## Architecture & Project Structure
+
+```text
+MailZ/
+├── App/            # AppEnvironment, AppCommands (menu bar & shortcuts)
+├── Core/
+│   ├── Formatting/ # AttributionBuilder, QuoteCollapseEngine, TemplateRenderer, ThreadExportService, VCardSerializer
+│   ├── Models/     # Account, AppSettings, AutomationRule, EmailMessage, EmailThread, Ticket, MailLabel, Draft
+│   ├── Notifications/
+│   └── Security/   # KeychainService (stable keychain access group)
+├── Demo/           # DemoDataSeeder & DemoTransportSimulator
+├── Helpdesk/       # RuleEngine, SubjectNormalizer, ThreadMatchingEngine, ThreadMergeSplitService, TicketWorkflowService
+├── Networking/
+│   ├── MIME/       # MIMEBuilder, MIMEParser, RFC2047Decoder
+│   ├── Protocols/  # IMAPClient, POP3Client, SMTPClient
+│   ├── Sync/       # MessageIngestionService, OutgoingMailService, SyncCoordinator
+│   └── Transport/  # MailCredentials, MailTransport
+├── Persistence/    # DatabaseManager, Migrations (V1–V4), AttachmentStorage, Repositories
+├── Resources/      # Localizable.xcstrings (en, pl)
+└── UI/             # Composer, Contacts, HTML (WKWebView), Main views, Settings tabs, Ticket inspector
+```
+
+## Security & Privacy
+
+- **App Sandbox**: Runs inside the macOS App Sandbox (`ENABLE_APP_SANDBOX = YES`) with outgoing network access and user-selected file permissions.
+- **Stable Keychain Access**: Credentials are stored in the macOS Keychain using a stable access group (`$(AppIdentifierPrefix)pl.unoverse.MailZ`) so account passwords survive app rebuilds and updates.
+- **Remote Image Blocking**: Remote images in incoming emails are blocked by default unless explicitly loaded by the user.
+- **Local-First Storage**: All emails, threads, tickets, attachments, and rules are stored locally in an isolated SQLite database managed via GRDB.
+
+## Building from Source
+
+### Requirements
+- macOS with Xcode installed (project uses Swift Package Manager for [GRDB.swift](https://github.com/groue/GRDB.swift)).
+
+### Steps
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/UnoMartino/MailZ.git
+   cd MailZ
+   ```
+2. Open `MailZ.xcodeproj` in Xcode (or build directly from the terminal):
+   ```bash
+   xcodebuild -project MailZ.xcodeproj -scheme MailZ -configuration Debug build
+   ```
+3. To archive or sign locally with your own Apple Developer account, update `DEVELOPMENT_TEAM` and `PRODUCT_BUNDLE_IDENTIFIER` in Xcode Signing & Capabilities.
