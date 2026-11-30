@@ -54,9 +54,12 @@ nonisolated enum QuoteCollapseEngine {
     private struct KnownMessageFingerprint {
         var rawPlain: String
         var normalizedPlain: String
+        var coreRawPlain: String
+        var coreNormalizedPlain: String
         var senderEmail: String?
         var senderNameLower: String
         var date: Date?
+        var hasExactDate: Bool
     }
 
     private static let dateFormatterLock = OSAllocatedUnfairLock<[DateFormatter]>(initialState: {
@@ -511,18 +514,38 @@ nonisolated enum QuoteCollapseEngine {
         for chronologicalMessages: [EmailMessage],
         quoteSplits: [UUID: QuoteSplitResult]
     ) -> ThreadQuoteAnalysis {
+        func makeFingerprint(
+            rawPlain: String,
+            senderEmail: String?,
+            senderName: String,
+            date: Date?,
+            hasExactDate: Bool
+        ) -> KnownMessageFingerprint {
+            let coreRaw = stripSignatureAndDisclaimer(rawPlain)
+            return KnownMessageFingerprint(
+                rawPlain: rawPlain,
+                normalizedPlain: normalizeComparisonText(rawPlain),
+                coreRawPlain: coreRaw,
+                coreNormalizedPlain: normalizeComparisonText(coreRaw),
+                senderEmail: senderEmail?.lowercased(),
+                senderNameLower: senderName.lowercased(),
+                date: date,
+                hasExactDate: hasExactDate
+            )
+        }
+
         func makeRealFingerprint(for msg: EmailMessage) -> KnownMessageFingerprint {
             let visibleHTML = quoteSplits[msg.id]?.visibleHTML ?? msg.bodyHTML ?? msg.bodyPlain
             let strippedVisible = decodeHTMLEntities(MIMEParser.stripHTMLTags(visibleHTML))
             let rawPlain = strippedVisible.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 ? msg.bodyPlain
                 : strippedVisible
-            return KnownMessageFingerprint(
+            return makeFingerprint(
                 rawPlain: rawPlain,
-                normalizedPlain: normalizeComparisonText(rawPlain),
-                senderEmail: msg.fromEmail.lowercased(),
-                senderNameLower: (msg.fromName ?? "").lowercased(),
-                date: msg.date
+                senderEmail: msg.fromEmail,
+                senderName: msg.fromName ?? "",
+                date: msg.date,
+                hasExactDate: true
             )
         }
 
@@ -553,15 +576,15 @@ nonisolated enum QuoteCollapseEngine {
             var keptCount = 0
 
             for candidate in candidates {
-                let candidateFingerprint = KnownMessageFingerprint(
+                let candidateFingerprint = makeFingerprint(
                     rawPlain: candidate.bodyPlain,
-                    normalizedPlain: normalizeComparisonText(candidate.bodyPlain),
-                    senderEmail: candidate.senderEmail?.lowercased(),
-                    senderNameLower: candidate.senderName.lowercased(),
-                    date: candidate.parsedDate ?? candidate.sortDate
+                    senderEmail: candidate.senderEmail,
+                    senderName: candidate.senderName,
+                    date: candidate.parsedDate ?? candidate.sortDate,
+                    hasExactDate: candidate.parsedDate != nil
                 )
 
-                if let matchedPrior = findMatchingPrior(candidate: candidate, in: priorHistoryForDiff) {
+                if let matchedPrior = findMatchingPrior(candidate: candidateFingerprint, in: priorHistoryForDiff) {
                     if let mod = detectModification(
                         originalPlain: matchedPrior.rawPlain,
                         quotedPlain: candidate.bodyPlain,
@@ -575,7 +598,7 @@ nonisolated enum QuoteCollapseEngine {
                     continue
                 }
 
-                if isDuplicate(candidate: candidate, against: allKnownForDedup) {
+                if isDuplicate(candidate: candidate, candidateFingerprint: candidateFingerprint, against: allKnownForDedup) {
                     continue
                 }
 
@@ -597,84 +620,240 @@ nonisolated enum QuoteCollapseEngine {
         )
     }
 
+    private static func stripSignatureAndDisclaimer(_ input: String) -> String {
+        let lines = input.components(separatedBy: .newlines)
+        var hasPrecedingContent = false
+
+        let shortSignOffPrefixes: [String] = [
+            "pozdrawiam",
+            "z poważaniem",
+            "z powazaniem",
+            "z wyrazami szacunku",
+            "serdecznie pozdrawiam",
+            "dziękuję i pozdrawiam",
+            "dziekuje i pozdrawiam",
+            "miłego dnia",
+            "milego dnia",
+            "best regards",
+            "kind regards",
+            "warm regards",
+            "thanks & regards",
+            "sincerely",
+            "cheers,",
+            "best,",
+            "sent from my ",
+            "wysłane z mojego ",
+            "wyslane z mojego "
+        ]
+
+        let disclaimerPrefixes: [String] = [
+            "niniejsza wiadomość zawiera informacje",
+            "niniejsza wiadomosc zawiera informacje",
+            "ta wiadomość może zawierać informacje",
+            "ta wiadomosc moze zawierac informacje",
+            "this message contains proprietary",
+            "this email and any attachments",
+            "confidentiality notice",
+            "if you received this message by mistake",
+            "if you are not the intended recipient",
+            "sąd rejonowy w ",
+            "sad rejonowy w "
+        ]
+
+        for (idx, rawLine) in lines.enumerated() {
+            let trimmed = rawLine
+                .replacingOccurrences(of: "^[\\s>]+", with: "", options: .regularExpression)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+
+            if trimmed.isEmpty {
+                continue
+            }
+
+            let norm = trimmed
+                .lowercased()
+                .split(whereSeparator: { $0.isWhitespace })
+                .joined(separator: " ")
+
+            let isHorizontalRule = norm == "--"
+                || (norm.count >= 4 && norm.allSatisfy { $0 == "-" })
+                || (norm.count >= 4 && norm.allSatisfy { $0 == "_" })
+
+            let isShortSignOff = norm.count <= 60 && (
+                norm == "regards"
+                    || norm.hasPrefix("regards,")
+                    || shortSignOffPrefixes.contains(where: { norm.hasPrefix($0) })
+            )
+
+            let isDisclaimer = disclaimerPrefixes.contains(where: { norm.hasPrefix($0) })
+
+            if hasPrecedingContent && (isHorizontalRule || isShortSignOff || isDisclaimer) {
+                return lines[..<idx]
+                    .joined(separator: "\n")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+
+            hasPrecedingContent = true
+        }
+
+        return input.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func datesConflict(_ lhs: Date?, _ rhs: Date?) -> Bool {
+        guard let lhs, let rhs else { return false }
+        let delta = abs(lhs.timeIntervalSince(rhs))
+        if delta <= 90 {
+            return false
+        }
+        // Allow whole-hour timezone offsets (up to +/-14h) with 90s tolerance
+        if delta <= 14 * 3600 {
+            let remainder = delta.truncatingRemainder(dividingBy: 3600)
+            if remainder <= 90 || remainder >= 3600 - 90 {
+                return false
+            }
+        }
+        return true
+    }
+
+    private static func senderRelation(
+        candEmail: String?,
+        candNameLower: String,
+        known: KnownMessageFingerprint
+    ) -> (same: Bool, different: Bool) {
+        if let candEmail, let knownEmail = known.senderEmail, !candEmail.isEmpty, !knownEmail.isEmpty {
+            let same = candEmail == knownEmail
+            return (same, !same)
+        }
+        if !candNameLower.isEmpty && !known.senderNameLower.isEmpty {
+            let same = candNameLower == known.senderNameLower
+            return (same, !same)
+        }
+        return (false, false)
+    }
+
     private static func findMatchingPrior(
-        candidate: ExtractedQuotedMessage,
+        candidate: KnownMessageFingerprint,
         in priorEntries: [KnownMessageFingerprint]
     ) -> KnownMessageFingerprint? {
-        let candNorm = normalizeComparisonText(candidate.bodyPlain)
+        let candNorm = candidate.normalizedPlain
         guard !candNorm.isEmpty else { return nil }
 
-        let candEmail = candidate.senderEmail?.lowercased()
-        let candName = candidate.senderName.lowercased()
-        let candDate = candidate.parsedDate
-        let candWordSet = meaningfulTokenSet(from: candNorm)
+        let candCoreNorm = candidate.coreNormalizedPlain
+        let candDate = candidate.hasExactDate ? candidate.date : nil
+        let ordered = Array(priorEntries.reversed())
 
-        // Check newest-first so if an earlier turn was already modified once, we match that baseline first.
-        for prior in priorEntries.reversed() {
-            let priorNorm = prior.normalizedPlain
-            guard !priorNorm.isEmpty else { continue }
+        func hasConflictingDate(_ prior: KnownMessageFingerprint) -> Bool {
+            guard let candDate, prior.hasExactDate else { return false }
+            return datesConflict(candDate, prior.date)
+        }
 
-            if candNorm == priorNorm {
+        func isCloseTimestamp(_ prior: KnownMessageFingerprint) -> Bool {
+            guard let candDate, prior.hasExactDate, let priorDate = prior.date else { return false }
+            return abs(candDate.timeIntervalSince(priorDate)) <= 90
+        }
+
+        // Pass 1: Exact full-body match, then core-body exact match for same sender without date conflict
+        for prior in ordered {
+            if !prior.normalizedPlain.isEmpty && candNorm == prior.normalizedPlain {
                 return prior
             }
-
-            let sameSender: Bool = {
-                if let candEmail, let knownEmail = prior.senderEmail, !candEmail.isEmpty, !knownEmail.isEmpty {
-                    return candEmail == knownEmail
-                }
-                if !candName.isEmpty && !prior.senderNameLower.isEmpty {
-                    return candName == prior.senderNameLower
-                }
-                return false
-            }()
-
-            let closeTimestamp: Bool = {
-                guard let candDate, let priorDate = prior.date else { return false }
-                return abs(candDate.timeIntervalSince(priorDate)) <= 90
-            }()
-
-            if sameSender && closeTimestamp {
-                return prior
-            }
-
-            // Content anchor probes (start, middle, end, or longer lines)
-            if priorNorm.count >= 35 {
-                var probes: [String] = [String(priorNorm.prefix(35)), String(priorNorm.suffix(35))]
-                if priorNorm.count >= 70 {
-                    let midOffset = (priorNorm.count - 35) / 2
-                    let midStart = priorNorm.index(priorNorm.startIndex, offsetBy: midOffset)
-                    let midEnd = priorNorm.index(midStart, offsetBy: 35)
-                    probes.append(String(priorNorm[midStart..<midEnd]))
-                }
-                for line in prior.rawPlain.components(separatedBy: .newlines) {
-                    let lineNorm = normalizeComparisonText(line)
-                    if lineNorm.count >= 25 {
-                        probes.append(String(lineNorm.prefix(35)))
-                    }
-                }
-                if probes.contains(where: { !$0.isEmpty && candNorm.contains($0) }) {
-                    return prior
-                }
-            }
-
-            let priorWordSet = meaningfulTokenSet(from: priorNorm)
-            if !candWordSet.isEmpty && !priorWordSet.isEmpty {
-                let shared = candWordSet.intersection(priorWordSet).count
-                let minCount = min(candWordSet.count, priorWordSet.count)
-                let containment = Double(shared) / Double(minCount)
-                let unionCount = candWordSet.union(priorWordSet).count
-                let jaccard = Double(shared) / Double(max(1, unionCount))
-
-                if sameSender && (containment >= 0.30 || shared >= 4) {
-                    return prior
-                }
-                if minCount >= 6 && jaccard >= 0.45 && shared >= 5 {
+        }
+        if !candCoreNorm.isEmpty {
+            for prior in ordered where !prior.coreNormalizedPlain.isEmpty {
+                let rel = senderRelation(
+                    candEmail: candidate.senderEmail,
+                    candNameLower: candidate.senderNameLower,
+                    known: prior
+                )
+                if rel.same && !hasConflictingDate(prior) && candCoreNorm == prior.coreNormalizedPlain {
                     return prior
                 }
             }
         }
 
-        return nil
+        // Pass 2: Same sender + matching header timestamp (preserves diffing when body text was heavily edited)
+        for prior in ordered {
+            let rel = senderRelation(
+                candEmail: candidate.senderEmail,
+                candNameLower: candidate.senderNameLower,
+                known: prior
+            )
+            if rel.same && isCloseTimestamp(prior) {
+                return prior
+            }
+        }
+
+        // Pass 3: Anchor probes strictly within the core body (excluding signatures/disclaimers and conflicting dates)
+        if candCoreNorm.count >= 25 {
+            for prior in ordered {
+                let rel = senderRelation(
+                    candEmail: candidate.senderEmail,
+                    candNameLower: candidate.senderNameLower,
+                    known: prior
+                )
+                guard !rel.different, !hasConflictingDate(prior) else { continue }
+
+                let priorCoreNorm = prior.coreNormalizedPlain
+                guard priorCoreNorm.count >= 35 else { continue }
+
+                var probes: [String] = [String(priorCoreNorm.prefix(40))]
+                if priorCoreNorm.count >= 80 {
+                    let midOffset = (priorCoreNorm.count - 40) / 2
+                    let midStart = priorCoreNorm.index(priorCoreNorm.startIndex, offsetBy: midOffset)
+                    let midEnd = priorCoreNorm.index(midStart, offsetBy: 40)
+                    probes.append(String(priorCoreNorm[midStart..<midEnd]))
+                }
+                for line in prior.coreRawPlain.components(separatedBy: .newlines) {
+                    let lineNorm = normalizeComparisonText(line)
+                    if lineNorm.count >= 30 {
+                        probes.append(String(lineNorm.prefix(40)))
+                    }
+                }
+                if probes.contains(where: { !$0.isEmpty && candCoreNorm.contains($0) }) {
+                    return prior
+                }
+            }
+        }
+
+        // Pass 4: Best core-body token overlap (no signatures/disclaimers, no date conflicts)
+        let candCoreWords = meaningfulTokenSet(from: candCoreNorm)
+        guard !candCoreWords.isEmpty else { return nil }
+
+        var bestMatch: KnownMessageFingerprint?
+        var bestJaccard: Double = 0
+        var bestShared: Int = 0
+
+        for prior in ordered {
+            let rel = senderRelation(
+                candEmail: candidate.senderEmail,
+                candNameLower: candidate.senderNameLower,
+                known: prior
+            )
+            guard !rel.different, !hasConflictingDate(prior) else { continue }
+
+            let priorCoreWords = meaningfulTokenSet(from: prior.coreNormalizedPlain)
+            guard !priorCoreWords.isEmpty else { continue }
+
+            let shared = candCoreWords.intersection(priorCoreWords).count
+            let minCount = min(candCoreWords.count, priorCoreWords.count)
+            let containment = Double(shared) / Double(max(1, minCount))
+            let unionCount = candCoreWords.union(priorCoreWords).count
+            let jaccard = Double(shared) / Double(max(1, unionCount))
+
+            let qualifies: Bool
+            if rel.same {
+                qualifies = minCount >= 4 && shared >= 4 && (containment >= 0.55 || jaccard >= 0.45)
+            } else {
+                qualifies = minCount >= 6 && shared >= 6 && jaccard >= 0.60
+            }
+
+            if qualifies && (jaccard > bestJaccard || (jaccard == bestJaccard && shared > bestShared)) {
+                bestJaccard = jaccard
+                bestShared = shared
+                bestMatch = prior
+            }
+        }
+
+        return bestMatch
     }
 
     private static func meaningfulTokenSet(from normalizedText: String) -> Set<String> {
@@ -693,8 +872,23 @@ nonisolated enum QuoteCollapseEngine {
         quotedPlain: String,
         affectedSenderName: String
     ) -> QuotedHistoryModification? {
-        let origPairs = normalizeDiffTokens(originalPlain)
-        let quotedPairs = normalizeDiffTokens(quotedPlain)
+        let coreOriginal = stripSignatureAndDisclaimer(originalPlain)
+        let coreQuoted = stripSignatureAndDisclaimer(quotedPlain)
+
+        let origCorePairs = normalizeDiffTokens(coreOriginal)
+        let quotedCorePairs = normalizeDiffTokens(coreQuoted)
+
+        if !origCorePairs.isEmpty && !quotedCorePairs.isEmpty,
+           origCorePairs.map(\.norm) == quotedCorePairs.map(\.norm) {
+            return nil
+        }
+
+        let origPairs = (!origCorePairs.isEmpty && !quotedCorePairs.isEmpty)
+            ? origCorePairs
+            : normalizeDiffTokens(originalPlain)
+        let quotedPairs = (!origCorePairs.isEmpty && !quotedCorePairs.isEmpty)
+            ? quotedCorePairs
+            : normalizeDiffTokens(quotedPlain)
 
         let origNorm = origPairs.map(\.norm)
         let quotedNorm = quotedPairs.map(\.norm)
@@ -866,52 +1060,50 @@ nonisolated enum QuoteCollapseEngine {
 
     private static func isDuplicate(
         candidate: ExtractedQuotedMessage,
+        candidateFingerprint: KnownMessageFingerprint,
         against knownEntries: [KnownMessageFingerprint]
     ) -> Bool {
-        let candNorm = normalizeComparisonText(candidate.bodyPlain)
+        let candNorm = candidateFingerprint.normalizedPlain
         if candNorm.isEmpty {
             return !containsImageTag(candidate.bodyHTML)
         }
 
-        let candEmail = candidate.senderEmail?.lowercased()
-        let candName = candidate.senderName.lowercased()
+        let candCoreNorm = candidateFingerprint.coreNormalizedPlain
         let candDate = candidate.parsedDate
 
         for known in knownEntries {
             let knownNorm = known.normalizedPlain
             guard !knownNorm.isEmpty else { continue }
 
+            let rel = senderRelation(
+                candEmail: candidateFingerprint.senderEmail,
+                candNameLower: candidateFingerprint.senderNameLower,
+                known: known
+            )
+            let conflictingDate: Bool = {
+                guard let candDate, known.hasExactDate else { return false }
+                return datesConflict(candDate, known.date)
+            }()
+
             if candNorm.count >= 12 && knownNorm.count >= 12 {
                 if candNorm == knownNorm {
                     return true
                 }
-                if knownNorm.count >= 50 {
-                    let probe = String(knownNorm.prefix(50))
-                    if candNorm.contains(probe) {
+                if !conflictingDate && !rel.different && !candCoreNorm.isEmpty && !known.coreNormalizedPlain.isEmpty {
+                    let knownCore = known.coreNormalizedPlain
+                    if knownCore.count >= 50, candCoreNorm.contains(String(knownCore.prefix(50))) {
                         return true
                     }
-                }
-                if candNorm.count >= 50 {
-                    let probe = String(candNorm.prefix(50))
-                    if knownNorm.contains(probe) {
+                    if candCoreNorm.count >= 50, knownCore.contains(String(candCoreNorm.prefix(50))) {
                         return true
                     }
                 }
             } else if candNorm == knownNorm {
-                let sameSender: Bool = {
-                    if let candEmail, let knownEmail = known.senderEmail, !candEmail.isEmpty, !knownEmail.isEmpty {
-                        return candEmail == knownEmail
-                    }
-                    if !candName.isEmpty && !known.senderNameLower.isEmpty {
-                        return candName == known.senderNameLower
-                    }
-                    return false
-                }()
                 let closeTime: Bool = {
-                    guard let candDate, let knownDate = known.date else { return true }
+                    guard let candDate, known.hasExactDate, let knownDate = known.date else { return true }
                     return abs(candDate.timeIntervalSince(knownDate)) <= 120
                 }()
-                if sameSender && closeTime {
+                if rel.same && closeTime {
                     return true
                 }
             }
