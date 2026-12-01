@@ -643,6 +643,47 @@ struct ThreadDetailView: View {
                 .layoutPriority(1)
             }
 
+            if !fileAttachments.isEmpty {
+                Divider()
+                HStack(spacing: 8) {
+                    Label("Attachments (\(fileAttachments.count))", systemImage: "paperclip")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    if isProcessingBulkAttachments {
+                        ProgressView()
+                            .controlSize(.mini)
+                    }
+                    Button {
+                        Task { await previewAllAttachments(fileAttachments, message: message) }
+                    } label: {
+                        Label("Preview All", systemImage: "eye")
+                            .font(.caption2)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                    .disabled(isProcessingBulkAttachments)
+
+                    Button {
+                        Task { await downloadAllAttachments(fileAttachments, message: message) }
+                    } label: {
+                        Label("Download All", systemImage: "arrow.down.to.line")
+                            .font(.caption2)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                    .disabled(isProcessingBulkAttachments)
+                }
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(fileAttachments) { att in
+                            attachmentChip(att, message: message, allMessageFiles: fileAttachments)
+                        }
+                    }
+                }
+            }
+
             if hasRemoteImages && !allowRemote {
                 HStack(spacing: 8) {
                     Image(systemName: "shield.lefthalf.filled")
@@ -719,47 +760,6 @@ struct ThreadDetailView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
                 .tint(!modifications.isEmpty && !isQuoteExpanded ? .orange : nil)
-            }
-
-            if !fileAttachments.isEmpty {
-                Divider()
-                HStack(spacing: 8) {
-                    Label("Attachments (\(fileAttachments.count))", systemImage: "paperclip")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    if isProcessingBulkAttachments {
-                        ProgressView()
-                            .controlSize(.mini)
-                    }
-                    Button {
-                        Task { await previewAllAttachments(fileAttachments, message: message) }
-                    } label: {
-                        Label("Preview All", systemImage: "eye")
-                            .font(.caption2)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.mini)
-                    .disabled(isProcessingBulkAttachments)
-
-                    Button {
-                        Task { await downloadAllAttachments(fileAttachments, message: message) }
-                    } label: {
-                        Label("Download All", systemImage: "arrow.down.to.line")
-                            .font(.caption2)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.mini)
-                    .disabled(isProcessingBulkAttachments)
-                }
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(fileAttachments) { att in
-                            attachmentChip(att, message: message, allMessageFiles: fileAttachments)
-                        }
-                    }
-                }
             }
         }
         .padding(14)

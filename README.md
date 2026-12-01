@@ -34,21 +34,21 @@
 - **Automatic & Manual Threading**: Subject and header-based thread matching alongside manual **Merge with Thread** and **Split Thread** operations.
 - **Quoted History Extraction**: Automatically separates quoted reply chains (including Outlook divider lines and localized header blocks) into clean, chronological message cards inside the thread timeline.
 - **History Tampering Detection**: Compares quoted reply history against previous messages in the thread, flags modifications in the UI, and automatically expands `Show quoted history` when discrepancies are detected.
-- **Full Thread History Rebuild**: Optional composer toggle (off by default) to rebuild the complete chronological conversation history using the configured attribution format when replying in merged or multi-turn threads.
+- **Full Thread History & Rebuild History**: Optional composer and Quick Reply toggles to either rebuild the complete chronological conversation history (`Full Thread History`) or cleanly reconstruct the replied message's attached quote chain (`Rebuild History`) using the configured attribution style.
 - **Pop-Out Windows & Export**: Open full threads or individual messages in dedicated windows and export threads for archival or sharing.
 
 ### Rich HTML Composer & Editor Preferences
 - **Full macOS Typography**: Access every installed system font family (`NSFontManager`), pinned quick-access fonts (`Aptos`, `Helvetica Neue`, `Arial`, `Georgia`, `Times New Roman`, `Verdana`, `Courier New`, `Menlo`), exact `pt` sizing with `-`/`+` steppers and `8–72 pt` presets, and live toolbar state synchronized with the cursor position.
 - **Formatting & Paste Controls**: Paragraph styles (`Normal`, `H1`–`H3`, `Quote`, `Code Block`), inline formatting (`Bold`, `Italic`, `Underline`, `Strikethrough`), text/highlight colors, alignment, bulleted/numbered lists, link insertion, and paste options (**Paste with Formatting**, **Paste without Formatting** via `Cmd+Shift+V`, and **Paste as Quotation**).
-- **Templates & Scoped HTML Signatures**: Quick template insertion via popover or `/shortcut` triggers, plus visual/raw HTML signature editing scoped globally, per account, or separately for standard mail vs. helpdesk tickets.
+- **Rich Quick Reply, Templates & Scoped Signatures**: Both Quick Reply and the full composer use the rich HTML editor with `/shortcut` template insertion and full HTML formatting preserved across **Open in Window**, alongside visual/raw HTML signature editing scoped globally, per account, or separately for standard mail vs. helpdesk tickets.
 - **Dedicated Editor Settings Tab**: Configure default font family, font size in `pt`, line spacing, and spell checking (defaulting to **Aptos 12 pt**).
 
 ### Adaptive Dark Mode & Attachments
 - **Smart Dark Mode**: Adapts dark foreground text, washed-out backgrounds, and harsh inline highlights in both the message reader and composer while preserving original colors upon send or via the one-click **Original Colors** toggle.
-- **Batch Attachment Actions**: **Preview All** (Quick Look) and **Download All** buttons available directly per message and in the right-hand inspector.
+- **Batch Attachment Actions**: Message attachments are displayed directly below the message header (above the body) as well as in the right-hand inspector, with **Preview All** (Quick Look) and **Download All** actions.
 
 ### Integrated Helpdesk & Ticketing
-- **Ticket Workflow**: Convert any email thread into a tracked ticket with customizable subject tag formatting (prefix/suffix, digits, separator), statuses (`New`, `Open`, `Pending`, `Closed`), priorities (`Low`, `Normal`, `High`, `Urgent`), SLA evaluation badges, internal notes, and configurable auto-CC.
+- **Ticket Workflow**: Convert any email thread into a tracked ticket with customizable subject tag formatting (prefix/suffix, digits, separator), statuses (`New`, `Open`, `Pending`, `Closed`), priorities (`Low`, `Normal`, `High`, `Urgent`), SLA evaluation badges, inline editable internal notes (positioned between Labels and Attachments in the ticket inspector), and configurable auto-CC.
 
 ### Labels & Compound Automation Rules
 - **Color Labels**: Create custom color labels, assign them via toolbar or list right-click menu with instant UI refresh, and filter conversations by label.

@@ -190,6 +190,18 @@ nonisolated final class TicketWorkflowService: Sendable {
         return note
     }
 
+    func updateNote(note: TicketNote, newBody: String) async throws -> TicketNote {
+        var updated = note
+        updated.body = newBody
+        updated.updatedAt = Date()
+        try await ticketRepository.saveNote(updated)
+        if var ticket = try await ticketRepository.fetchTicket(id: note.ticketId) {
+            ticket.updatedAt = Date()
+            try await ticketRepository.saveTicket(ticket)
+        }
+        return updated
+    }
+
     func deleteNote(id: UUID) async throws {
         try await ticketRepository.deleteNote(id: id)
     }

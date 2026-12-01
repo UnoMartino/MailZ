@@ -42,7 +42,9 @@ nonisolated struct ComposerDraftContext: Codable, Hashable, Sendable {
     var referenceMessageId: UUID?
     var ticketId: UUID?
     var initialBodyText: String?
+    var initialBodyHTML: String?
     var includeFullThreadHistory: Bool
+    var rebuildHistory: Bool
 
     init(
         draftId: UUID = UUID(),
@@ -53,7 +55,9 @@ nonisolated struct ComposerDraftContext: Codable, Hashable, Sendable {
         referenceMessageId: UUID? = nil,
         ticketId: UUID? = nil,
         initialBodyText: String? = nil,
-        includeFullThreadHistory: Bool = false
+        initialBodyHTML: String? = nil,
+        includeFullThreadHistory: Bool = false,
+        rebuildHistory: Bool = false
     ) {
         self.draftId = draftId
         self.existingDraftId = existingDraftId
@@ -63,7 +67,9 @@ nonisolated struct ComposerDraftContext: Codable, Hashable, Sendable {
         self.referenceMessageId = referenceMessageId
         self.ticketId = ticketId
         self.initialBodyText = initialBodyText
+        self.initialBodyHTML = initialBodyHTML
         self.includeFullThreadHistory = includeFullThreadHistory
+        self.rebuildHistory = rebuildHistory
     }
 
     init(from decoder: Decoder) throws {
@@ -76,7 +82,9 @@ nonisolated struct ComposerDraftContext: Codable, Hashable, Sendable {
         self.referenceMessageId = try container.decodeIfPresent(UUID.self, forKey: .referenceMessageId)
         self.ticketId = try container.decodeIfPresent(UUID.self, forKey: .ticketId)
         self.initialBodyText = try container.decodeIfPresent(String.self, forKey: .initialBodyText)
+        self.initialBodyHTML = try container.decodeIfPresent(String.self, forKey: .initialBodyHTML)
         self.includeFullThreadHistory = try container.decodeIfPresent(Bool.self, forKey: .includeFullThreadHistory) ?? false
+        self.rebuildHistory = try container.decodeIfPresent(Bool.self, forKey: .rebuildHistory) ?? false
     }
 }
 

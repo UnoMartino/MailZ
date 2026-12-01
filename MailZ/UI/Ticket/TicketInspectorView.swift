@@ -19,6 +19,8 @@ struct TicketInspectorView: View {
     @State private var foldersById: [UUID: Folder] = [:]
 
     @State private var newNoteBody: String = ""
+    @State private var editingNoteId: UUID?
+    @State private var editingNoteBody: String = ""
     @State private var isSaving: Bool = false
     @State private var showRemoveTicketConfirmation: Bool = false
     @State private var showMergeSheet: Bool = false
@@ -43,11 +45,11 @@ struct TicketInspectorView: View {
                     Divider()
                     labelsSection
                     Divider()
+                    internalNotesSection(ticket)
+                    Divider()
                     attachmentsSection
                     Divider()
                     rulesSummarySection(ticket)
-                    Divider()
-                    internalNotesSection(ticket)
                     if !links.isEmpty {
                         Divider()
                         matchingAuditSection
@@ -113,6 +115,10 @@ struct TicketInspectorView: View {
         }
         .task(id: "\(ticket?.id.uuidString ?? "none")-\(threadId?.uuidString ?? "none")-\(env.inspectorRefreshToken.uuidString)") {
             await loadTicketDetails()
+        }
+        .onChange(of: ticket?.id) { _, _ in
+            editingNoteId = nil
+            editingNoteBody = ""
         }
     }
 
@@ -490,7 +496,27 @@ struct TicketInspectorView: View {
                             Text(note.createdAt, format: .dateTime.day().month().hour().minute())
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
+                            if note.updatedAt.timeIntervalSince(note.createdAt) > 2 {
+                                Text("(edited)")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            if editingNoteId != note.id {
+                                Button {
+                                    editingNoteId = note.id
+                                    editingNoteBody = note.body
+                                } label: {
+                                    Image(systemName: "pencil")
+                                        .font(.caption2)
+                                }
+                                .buttonStyle(.plain)
+                                .help("Edit Note")
+                            }
                             Button(role: .destructive) {
+                                if editingNoteId == note.id {
+                                    editingNoteId = nil
+                                    editingNoteBody = ""
+                                }
                                 Task {
                                     try? await env.ticketWorkflow.deleteNote(id: note.id)
                                     await loadTicketDetails()
@@ -502,9 +528,50 @@ struct TicketInspectorView: View {
                             }
                             .buttonStyle(.plain)
                         }
-                        Text(note.body)
-                            .font(.caption)
-                            .textSelection(.enabled)
+                        if editingNoteId == note.id {
+                            VStack(alignment: .trailing, spacing: 6) {
+                                TextEditor(text: $editingNoteBody)
+                                    .font(.caption)
+                                    .scrollContentBackground(.hidden)
+                                    .frame(minHeight: 54, maxHeight: 120)
+                                    .padding(6)
+                                    .background(Color(nsColor: .textBackgroundColor))
+                                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 6)
+                                            .stroke(Color.secondary.opacity(0.25), lineWidth: 1)
+                                    )
+
+                                HStack(spacing: 6) {
+                                    Button("action.cancel") {
+                                        editingNoteId = nil
+                                        editingNoteBody = ""
+                                    }
+                                    .controlSize(.small)
+
+                                    Button("Save") {
+                                        let trimmed = editingNoteBody.trimmingCharacters(in: .whitespacesAndNewlines)
+                                        guard !trimmed.isEmpty else { return }
+                                        isSaving = true
+                                        Task {
+                                            _ = try? await env.ticketWorkflow.updateNote(note: note, newBody: trimmed)
+                                            editingNoteId = nil
+                                            editingNoteBody = ""
+                                            isSaving = false
+                                            await loadTicketDetails()
+                                            env.triggerRefresh([.sidebar, .list, .inspector])
+                                        }
+                                    }
+                                    .buttonStyle(.borderedProminent)
+                                    .controlSize(.small)
+                                    .disabled(isSaving || editingNoteBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                                }
+                            }
+                        } else {
+                            Text(note.body)
+                                .font(.caption)
+                                .textSelection(.enabled)
+                        }
                     }
                     .padding(8)
                     .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))

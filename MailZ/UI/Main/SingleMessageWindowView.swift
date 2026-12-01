@@ -138,37 +138,8 @@ struct SingleMessageWindowView: View {
 
                         Divider()
 
-                        let html = message.bodyHTML ?? "<pre style=\"white-space:pre-wrap; font-family:inherit;\">\(AttributionBuilder.escapeHTML(message.bodyPlain))</pre>"
-                        let cidMap = buildCIDMap()
-
-                        if MessageWebView.containsRemoteImageReferences(in: html) && !allowRemoteImages && env.settingsStore.data.blockRemoteImagesByDefault {
-                            HStack {
-                                Image(systemName: "shield.lefthalf.filled")
-                                    .foregroundStyle(.orange)
-                                Text("Remote images are blocked to protect privacy.")
-                                    .font(.caption)
-                                Spacer()
-                                Button("action.load_remote_images") {
-                                    allowRemoteImages = true
-                                }
-                                .controlSize(.small)
-                            }
-                            .padding(8)
-                            .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
-                        }
-
-                        MessageWebView(
-                            htmlBody: html,
-                            attachmentsByCID: cidMap,
-                            allowRemoteImages: !env.settingsStore.data.blockRemoteImagesByDefault || allowRemoteImages,
-                            forceOriginalColors: forceOriginalColors,
-                            contentHeight: $contentHeight
-                        )
-                        .frame(height: max(220, contentHeight))
-
                         let files = attachments.filter { !$0.isInline && $0.contentId == nil }
                         if !files.isEmpty {
-                            Divider()
                             HStack(spacing: 8) {
                                 Label("Attachments (\(files.count))", systemImage: "paperclip")
                                     .font(.caption.weight(.semibold))
@@ -248,7 +219,37 @@ struct SingleMessageWindowView: View {
                                 .padding(6)
                                 .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
                             }
+
+                            Divider()
                         }
+
+                        let html = message.bodyHTML ?? "<pre style=\"white-space:pre-wrap; font-family:inherit;\">\(AttributionBuilder.escapeHTML(message.bodyPlain))</pre>"
+                        let cidMap = buildCIDMap()
+
+                        if MessageWebView.containsRemoteImageReferences(in: html) && !allowRemoteImages && env.settingsStore.data.blockRemoteImagesByDefault {
+                            HStack {
+                                Image(systemName: "shield.lefthalf.filled")
+                                    .foregroundStyle(.orange)
+                                Text("Remote images are blocked to protect privacy.")
+                                    .font(.caption)
+                                Spacer()
+                                Button("action.load_remote_images") {
+                                    allowRemoteImages = true
+                                }
+                                .controlSize(.small)
+                            }
+                            .padding(8)
+                            .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                        }
+
+                        MessageWebView(
+                            htmlBody: html,
+                            attachmentsByCID: cidMap,
+                            allowRemoteImages: !env.settingsStore.data.blockRemoteImagesByDefault || allowRemoteImages,
+                            forceOriginalColors: forceOriginalColors,
+                            contentHeight: $contentHeight
+                        )
+                        .frame(height: max(220, contentHeight))
                     }
                     .padding(18)
                 }

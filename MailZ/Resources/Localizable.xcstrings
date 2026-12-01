@@ -10,6 +10,9 @@
     "· %@" : {
 
     },
+    "(edited)" : {
+
+    },
     "[%@]" : {
 
     },
@@ -1210,6 +1213,9 @@
     "Edit Account..." : {
 
     },
+    "Edit Note" : {
+
+    },
     "Editing Behavior" : {
 
     },
@@ -1893,6 +1899,18 @@
     "Rebuild and include full chronological thread history using attribution settings" : {
 
     },
+    "Rebuild history" : {
+
+    },
+    "Rebuild History" : {
+
+    },
+    "Rebuild the quoted history attached to this reply cleanly using attribution settings" : {
+
+    },
+    "Rebuild the quoted history attached to this reply using attribution settings" : {
+
+    },
     "Recent Conversations" : {
 
     },
@@ -1948,6 +1966,9 @@
 
     },
     "Run Rules Now" : {
+
+    },
+    "Save" : {
 
     },
     "Scan older emails and apply enabled automation rules" : {

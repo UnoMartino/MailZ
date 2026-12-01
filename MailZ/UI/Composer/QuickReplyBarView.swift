@@ -10,7 +10,9 @@ struct QuickReplyBarView: View {
     let ticket: Ticket?
 
     @State private var isExpanded: Bool = false
-    @State private var replyText: String = ""
+    @State private var editorController = RichHTMLEditorController()
+    @State private var replyHTML: String = "<p><br></p>"
+    @State private var editorSeedToken: UUID = UUID()
     @State private var signatures: [HTMLSignature] = []
     @State private var selectedSignatureId: UUID?
     @State private var nextTicketStatus: TicketStatus = .open
@@ -19,6 +21,12 @@ struct QuickReplyBarView: View {
     @State private var isSending: Bool = false
     @State private var errorMessage: String?
     @State private var includeFullThreadHistory: Bool = false
+    @State private var rebuildHistory: Bool = false
+
+    private var hasReplyContent: Bool {
+        !MIMEParser.stripHTMLTags(replyHTML).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || replyHTML.localizedCaseInsensitiveContains("<img")
+    }
 
     private var computedRecipients: (to: [EmailAddress], cc: [EmailAddress]) {
         let settings = env.settingsStore.data
@@ -120,17 +128,24 @@ struct QuickReplyBarView: View {
                         }
                     }
 
-                    TextEditor(text: $replyText)
-                        .font(.body)
-                        .scrollContentBackground(.hidden)
-                        .padding(6)
-                        .frame(minHeight: 84, maxHeight: 150)
-                        .background(Color(nsColor: .textBackgroundColor))
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 8)
-                                .stroke(Color.secondary.opacity(0.25), lineWidth: 1)
-                        )
+                    let editorSettings = env.settingsStore.data
+                    RichHTMLTextEditor(
+                        controller: editorController,
+                        initialHTML: "<p><br></p>",
+                        seedToken: editorSeedToken,
+                        defaultFontFamily: editorSettings.defaultEditorFontFamily,
+                        defaultFontSizePt: editorSettings.defaultEditorFontSizePt,
+                        defaultLineHeight: editorSettings.defaultEditorLineHeight,
+                        spellCheckEnabled: editorSettings.editorSpellCheckEnabled,
+                        htmlOutput: $replyHTML
+                    )
+                    .frame(minHeight: 110, maxHeight: 180)
+                    .background(Color(nsColor: .textBackgroundColor))
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(Color.secondary.opacity(0.25), lineWidth: 1)
+                    )
 
                     HStack(spacing: 8) {
                         Button {
@@ -147,12 +162,8 @@ struct QuickReplyBarView: View {
                                 searchText: $templateSearchText,
                                 templateContext: templateContext()
                             ) { _, renderedHTML in
-                                let plain = MIMEParser.stripHTMLTags(renderedHTML)
-                                if replyText.isEmpty {
-                                    replyText = plain
-                                } else {
-                                    replyText += "\n" + plain
-                                }
+                                let replacingSlash = editorController.activeSlashQuery != nil
+                                editorController.insertHTMLAtCursor(renderedHTML, replacingSlashToken: replacingSlash)
                                 showTemplatePopover = false
                             }
                         }
@@ -181,6 +192,11 @@ struct QuickReplyBarView: View {
                             .font(.caption)
                             .help("Include full chronological thread history using attribution settings")
 
+                        Toggle("Rebuild history", isOn: $rebuildHistory)
+                            .toggleStyle(.checkbox)
+                            .font(.caption)
+                            .help("Rebuild the quoted history attached to this reply using attribution settings")
+
                         Spacer()
 
                         Button {
@@ -194,7 +210,7 @@ struct QuickReplyBarView: View {
                         }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.small)
-                        .disabled(isSending || replyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(isSending || !hasReplyContent)
                     }
 
                     if let errorMessage {
@@ -212,26 +228,54 @@ struct QuickReplyBarView: View {
                 .stroke(Color.secondary.opacity(0.18), lineWidth: 1)
         )
         .task(id: "\(thread.id.uuidString)-\(ticket?.id.uuidString ?? "none")") {
+            editorController.onRequestTemplatePicker = {
+                templateSearchText = ""
+                showTemplatePopover = true
+            }
             signatures = (try? await env.assetRepository.fetchAllSignatures()) ?? []
             let resolved = try? await env.assetRepository.resolveDefaultSignature(for: account, isTicket: ticket != nil)
             selectedSignatureId = resolved?.id
             nextTicketStatus = env.settingsStore.data.ticketReplyDefaultNextStatus
         }
+        .onChange(of: editorController.activeSlashQuery) { _, newValue in
+            if let newValue {
+                templateSearchText = newValue
+                showTemplatePopover = true
+            } else if showTemplatePopover && templateSearchText.hasPrefix("/") {
+                showTemplatePopover = false
+            }
+        }
+        .onChange(of: includeFullThreadHistory) { _, newValue in
+            if newValue { rebuildHistory = false }
+        }
+        .onChange(of: rebuildHistory) { _, newValue in
+            if newValue { includeFullThreadHistory = false }
+        }
     }
 
     private func openInFullComposer() {
-        let mode: ComposerMode = ticket != nil ? .ticketReply : .replyAll
-        openWindow(id: "composer", value: ComposerDraftContext(
-            mode: mode,
-            accountId: account.id,
-            threadId: thread.id,
-            referenceMessageId: latestMessage.id,
-            ticketId: ticket?.id,
-            initialBodyText: replyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : replyText,
-            includeFullThreadHistory: includeFullThreadHistory
-        ))
-        replyText = ""
-        isExpanded = false
+        Task {
+            let latest = await editorController.requestCurrentContent()
+            let candidateHTML = latest.html.isEmpty ? replyHTML : latest.html
+            let candidatePlain = latest.plain.isEmpty ? MIMEParser.stripHTMLTags(candidateHTML) : latest.plain
+            let hasContent = !candidatePlain.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                || candidateHTML.localizedCaseInsensitiveContains("<img")
+            let mode: ComposerMode = ticket != nil ? .ticketReply : .replyAll
+            openWindow(id: "composer", value: ComposerDraftContext(
+                mode: mode,
+                accountId: account.id,
+                threadId: thread.id,
+                referenceMessageId: latestMessage.id,
+                ticketId: ticket?.id,
+                initialBodyText: hasContent ? candidatePlain : nil,
+                initialBodyHTML: hasContent ? candidateHTML : nil,
+                includeFullThreadHistory: includeFullThreadHistory,
+                rebuildHistory: rebuildHistory
+            ))
+            replyHTML = "<p><br></p>"
+            editorSeedToken = UUID()
+            isExpanded = false
+        }
     }
 
     private func templateContext() -> TemplateContext {
@@ -257,14 +301,13 @@ struct QuickReplyBarView: View {
 
         let settings = env.settingsStore.data
         let recipients = computedRecipients
-        let escapedParagraphs = replyText
-            .components(separatedBy: "\n")
-            .map { "<p>\(AttributionBuilder.escapeHTML($0.isEmpty ? " " : $0))</p>" }
-            .joined(separator: "\n")
+        let latest = await editorController.requestCurrentContent()
+        let rawBodyHTML = latest.html.isEmpty ? replyHTML : latest.html
+        let plainBodyText = latest.plain.isEmpty ? MIMEParser.stripHTMLTags(rawBodyHTML) : latest.plain
 
-        let bodyHTML = "<div id=\"mailz-body\" style=\"\(settings.editorBodyInlineStyle)\">\(escapedParagraphs)</div>"
+        let bodyHTML = "<div id=\"mailz-body\" style=\"\(settings.editorBodyInlineStyle)\">\(rawBodyHTML)</div>"
         var htmlParts = [bodyHTML]
-        var plainParts = [replyText]
+        var plainParts = [plainBodyText]
 
         if let sigId = selectedSignatureId,
            let sig = signatures.first(where: { $0.id == sigId }) {
@@ -286,6 +329,17 @@ struct QuickReplyBarView: View {
             )
             htmlParts.append("<div id=\"mailz-quote\" data-mailz-quote=\"true\"><br/>\(fullHistory.html)</div>")
             plainParts.append("\n\(fullHistory.plain)")
+        } else if rebuildHistory {
+            let rebuilt = AttributionBuilder.buildRebuiltReferenceHistoryQuote(
+                referenceMessage: latestMessage,
+                threadMessages: threadMessages,
+                attachmentsByMessage: attMap,
+                attachmentStorage: env.attachmentStorage,
+                settings: settings,
+                ticketCode: ticket?.displayCode
+            )
+            htmlParts.append("<div id=\"mailz-quote\" data-mailz-quote=\"true\"><br/>\(rebuilt.html)</div>")
+            plainParts.append("\n\(rebuilt.plain)")
         } else {
             let attribution = AttributionBuilder.build(
                 style: settings.attributionStyle,
@@ -334,14 +388,18 @@ struct QuickReplyBarView: View {
                 threadId: thread.id,
                 referenceMessageId: latestMessage.id,
                 ticketId: ticket?.id,
-                initialBodyText: replyText
+                initialBodyText: plainBodyText,
+                initialBodyHTML: rawBodyHTML,
+                includeFullThreadHistory: includeFullThreadHistory,
+                rebuildHistory: rebuildHistory
             )
             try await env.queueOutgoingMessage(
                 request: request,
                 draftIdToDelete: nil,
                 reopenContext: reopenCtx
             )
-            replyText = ""
+            replyHTML = "<p><br></p>"
+            editorSeedToken = UUID()
             isExpanded = false
         } catch {
             errorMessage = error.localizedDescription

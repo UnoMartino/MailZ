@@ -28,6 +28,7 @@ struct ComposerWindowView: View {
     @State private var currentHTMLOutput: String = ""
     @State private var forceOriginalColors: Bool = false
     @State private var includeFullThreadHistory: Bool = false
+    @State private var rebuildHistory: Bool = false
 
     @State private var attachments: [OutgoingAttachmentPayload] = []
     @State private var showTemplatePopover: Bool = false
@@ -108,14 +109,19 @@ struct ComposerWindowView: View {
         }
         .onChange(of: includeFullThreadHistory) { _, newValue in
             guard didFinishInitialSetup, let ref = referenceMessage, context.mode != .newEmail else { return }
-            Task {
-                let quoteInner = await buildQuoteInnerHTML(
-                    for: ref,
-                    fullThreadHistory: newValue,
-                    settings: env.settingsStore.data
-                )
-                editorController.updateQuoteHTML(quoteInner)
+            if newValue && rebuildHistory {
+                rebuildHistory = false
+                return
             }
+            refreshQuotedHistoryInEditor(for: ref, fullThreadHistory: newValue, rebuildHistory: rebuildHistory)
+        }
+        .onChange(of: rebuildHistory) { _, newValue in
+            guard didFinishInitialSetup, let ref = referenceMessage, context.mode != .newEmail else { return }
+            if newValue && includeFullThreadHistory {
+                includeFullThreadHistory = false
+                return
+            }
+            refreshQuotedHistoryInEditor(for: ref, fullThreadHistory: includeFullThreadHistory, rebuildHistory: newValue)
         }
         .onDisappear {
             draftSaveTask?.cancel()
@@ -514,6 +520,13 @@ struct ComposerWindowView: View {
                     }
                     .toggleStyle(.checkbox)
                     .help("Rebuild and include full chronological thread history using attribution settings")
+
+                    Toggle(isOn: $rebuildHistory) {
+                        Label("Rebuild History", systemImage: "arrow.triangle.2.circlepath")
+                            .font(.caption)
+                    }
+                    .toggleStyle(.checkbox)
+                    .help("Rebuild the quoted history attached to this reply cleanly using attribution settings")
                 }
 
                 Spacer()
@@ -775,6 +788,7 @@ struct ComposerWindowView: View {
     private func loadInitialDraft() async {
         defer { didFinishInitialSetup = true }
         includeFullThreadHistory = context.includeFullThreadHistory
+        rebuildHistory = context.rebuildHistory && !context.includeFullThreadHistory
         editorController.onRequestTemplatePicker = {
             templateSearchText = ""
             showTemplatePopover = true
@@ -881,7 +895,9 @@ struct ComposerWindowView: View {
         selectedSignatureId = resolvedSig?.id
 
         let bodyIntroHTML: String
-        if let initialBody = context.initialBodyText, !initialBody.isEmpty {
+        if let initialHTML = context.initialBodyHTML, !initialHTML.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            bodyIntroHTML = initialHTML
+        } else if let initialBody = context.initialBodyText, !initialBody.isEmpty {
             bodyIntroHTML = initialBody
                 .components(separatedBy: "\n")
                 .map { "<p>\(AttributionBuilder.escapeHTML($0.isEmpty ? " " : $0))</p>" }
@@ -900,6 +916,7 @@ struct ComposerWindowView: View {
             let quoteInnerHTML = await buildQuoteInnerHTML(
                 for: ref,
                 fullThreadHistory: includeFullThreadHistory,
+                rebuildHistory: rebuildHistory,
                 settings: settings
             )
             // Clean attribution + original content without forced coloring or indentation
@@ -916,9 +933,26 @@ struct ComposerWindowView: View {
         editorSeedToken = UUID()
     }
 
+    private func refreshQuotedHistoryInEditor(
+        for ref: EmailMessage,
+        fullThreadHistory: Bool,
+        rebuildHistory: Bool
+    ) {
+        Task {
+            let quoteInner = await buildQuoteInnerHTML(
+                for: ref,
+                fullThreadHistory: fullThreadHistory,
+                rebuildHistory: rebuildHistory,
+                settings: env.settingsStore.data
+            )
+            editorController.updateQuoteHTML(quoteInner)
+        }
+    }
+
     private func buildQuoteInnerHTML(
         for ref: EmailMessage,
         fullThreadHistory: Bool,
+        rebuildHistory: Bool,
         settings: AppSettingsData
     ) async -> String {
         let threadMessages = (try? await env.mailRepository.fetchMessages(threadId: ref.threadId)) ?? []
@@ -927,6 +961,17 @@ struct ComposerWindowView: View {
         if fullThreadHistory && !threadMessages.isEmpty {
             return AttributionBuilder.buildFullThreadHistoryQuote(
                 messages: threadMessages,
+                attachmentsByMessage: attMap,
+                attachmentStorage: env.attachmentStorage,
+                settings: settings,
+                ticketCode: ticket?.displayCode
+            ).html
+        }
+
+        if rebuildHistory {
+            return AttributionBuilder.buildRebuiltReferenceHistoryQuote(
+                referenceMessage: ref,
+                threadMessages: threadMessages,
                 attachmentsByMessage: attMap,
                 attachmentStorage: env.attachmentStorage,
                 settings: settings,
