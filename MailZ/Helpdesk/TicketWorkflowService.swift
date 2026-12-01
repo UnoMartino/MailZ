@@ -49,9 +49,8 @@ nonisolated final class TicketWorkflowService: Sendable {
             return nil
         }
 
-        let shouldAutoCreate = (account.autoConvertToTickets || forceCreateFromRule)
-            && !message.isOutgoing
-            && !message.isDraft
+        let shouldAutoCreate = !message.isDraft
+            && (forceCreateFromRule || (account.autoConvertToTickets && !message.isOutgoing))
 
         if shouldAutoCreate {
             return try await createTicket(
@@ -116,8 +115,16 @@ nonisolated final class TicketWorkflowService: Sendable {
         let displayCode = TicketNumberFormatter.formatDisplayCode(sequenceNumber: sequence, settings: settings)
 
         let requesterMessage = initialMessages.first(where: { !$0.isOutgoing }) ?? initialMessages.first
-        let requesterName = requesterMessage?.fromName
-        let requesterEmail = requesterMessage?.fromEmail ?? account.emailAddress
+        let requesterName: String?
+        let requesterEmail: String
+        if let requesterMessage, requesterMessage.isOutgoing,
+           let primaryRecipient = requesterMessage.toAddresses.first {
+            requesterName = primaryRecipient.name
+            requesterEmail = primaryRecipient.email
+        } else {
+            requesterName = requesterMessage?.fromName
+            requesterEmail = requesterMessage?.fromEmail ?? account.emailAddress
+        }
 
         let ticket = Ticket(
             displayCode: displayCode,

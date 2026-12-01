@@ -190,7 +190,9 @@ nonisolated final class MessageIngestionService: Sendable {
         } else {
             rules = (try? await ruleRepository.fetchAll()) ?? []
         }
-        let ruleOutput = !isOutgoing ? RuleEngine.evaluate(message: message, rules: rules) : RuleEvaluationOutput()
+        let ruleOutput = (folder.role != .drafts && folder.role != .trash)
+            ? RuleEngine.evaluate(message: message, rules: rules)
+            : RuleEvaluationOutput()
 
         if !ruleOutput.labelIds.isEmpty {
             for labelId in ruleOutput.labelIds {
@@ -198,7 +200,7 @@ nonisolated final class MessageIngestionService: Sendable {
             }
         }
 
-        if ruleOutput.markRead || ruleOutput.moveFolderRole != nil {
+        if !isOutgoing && (ruleOutput.markRead || ruleOutput.moveFolderRole != nil) {
             var targetFolderId: UUID?
             if let role = ruleOutput.moveFolderRole {
                 targetFolderId = try? await accountRepository.fetchFolder(accountId: account.id, role: role)?.id
@@ -268,7 +270,7 @@ nonisolated final class MessageIngestionService: Sendable {
             }
 
             var resolvedTargetFolderId: UUID?
-            if let role = output.moveFolderRole {
+            if !message.isOutgoing, let role = output.moveFolderRole {
                 let cacheKey = AccountFolderRoleKey(accountId: message.accountId, role: role)
                 let fetchedFolderId: UUID?
                 if let cached = folderIdCache[cacheKey] {
@@ -283,7 +285,7 @@ nonisolated final class MessageIngestionService: Sendable {
                 }
             }
 
-            let shouldMarkRead = output.markRead && !message.isRead
+            let shouldMarkRead = !message.isOutgoing && output.markRead && !message.isRead
             if resolvedTargetFolderId != nil || shouldMarkRead {
                 try? await mailRepository.applyRuleMutations(
                     messageId: message.id,

@@ -315,7 +315,10 @@ final class AppEnvironment {
         let outgoing = OutgoingMailService(
             accountRepository: accRepo,
             mailRepository: mRepo,
+            ticketRepository: tRepo,
             contactRepository: cRepo,
+            labelRepository: lRepo,
+            ruleRepository: rRepo,
             attachmentStorage: storage,
             keychainService: keychainService,
             ticketWorkflow: workflow

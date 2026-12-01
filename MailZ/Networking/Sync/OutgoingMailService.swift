@@ -19,7 +19,10 @@ nonisolated struct OutgoingComposeRequest: Sendable {
 nonisolated final class OutgoingMailService: Sendable {
     private let accountRepository: AccountRepository
     private let mailRepository: MailRepository
+    private let ticketRepository: TicketRepository
     private let contactRepository: ContactRepository
+    private let labelRepository: LabelRepository
+    private let ruleRepository: RuleRepository
     private let attachmentStorage: AttachmentStorage
     private let keychainService: KeychainService
     private let ticketWorkflow: TicketWorkflowService
@@ -27,14 +30,20 @@ nonisolated final class OutgoingMailService: Sendable {
     init(
         accountRepository: AccountRepository,
         mailRepository: MailRepository,
+        ticketRepository: TicketRepository,
         contactRepository: ContactRepository,
+        labelRepository: LabelRepository,
+        ruleRepository: RuleRepository,
         attachmentStorage: AttachmentStorage,
         keychainService: KeychainService,
         ticketWorkflow: TicketWorkflowService
     ) {
         self.accountRepository = accountRepository
         self.mailRepository = mailRepository
+        self.ticketRepository = ticketRepository
         self.contactRepository = contactRepository
+        self.labelRepository = labelRepository
+        self.ruleRepository = ruleRepository
         self.attachmentStorage = attachmentStorage
         self.keychainService = keychainService
         self.ticketWorkflow = ticketWorkflow
@@ -226,6 +235,37 @@ nonisolated final class OutgoingMailService: Sendable {
                 sentMessageId: message.id,
                 nextStatus: targetStatus
             )
+        }
+
+        let rules = (try? await ruleRepository.fetchAll()) ?? []
+        let ruleOutput = RuleEngine.evaluate(message: message, rules: rules)
+
+        for labelId in ruleOutput.labelIds {
+            _ = try? await labelRepository.assignLabelIfMissing(threadId: thread.id, labelId: labelId)
+        }
+
+        if request.ticket == nil && (ruleOutput.shouldCreateTicket || ruleOutput.priority != nil) {
+            if let existingTicket = try? await ticketRepository.fetchTicket(threadId: thread.id) {
+                if let newPriority = ruleOutput.priority, existingTicket.priority != newPriority {
+                    _ = try? await ticketWorkflow.updatePriority(ticketId: existingTicket.id, to: newPriority)
+                }
+            } else if ruleOutput.shouldCreateTicket && !thread.suppressAutoTicket {
+                let matchResult = ThreadMatchResult(
+                    existingThread: thread,
+                    existingTicket: nil,
+                    matchedBy: nil,
+                    normalizedSubject: thread.normalizedSubject
+                )
+                _ = try? await ticketWorkflow.processMessageForTicket(
+                    message: message,
+                    thread: thread,
+                    matchResult: matchResult,
+                    account: request.account,
+                    settings: settings,
+                    forceCreateFromRule: true,
+                    rulePriority: ruleOutput.priority
+                )
+            }
         }
 
         return message

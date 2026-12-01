@@ -52,7 +52,7 @@
 
 ### Labels & Compound Automation Rules
 - **Color Labels**: Create custom color labels, assign them via toolbar or list right-click menu with instant UI refresh, and filter conversations by label.
-- **Compound Rule Builder**: Multi-condition `AND` / `OR` filter editor inspired by Apple Music Smart Playlists, supporting retroactive execution across existing messages (`Apply Rules to Existing Messages`, `Cmd+Opt+L`).
+- **Compound Rule Builder**: Multi-condition `AND` / `OR` filter editor inspired by Apple Music Smart Playlists that evaluates normalized plain and HTML message content across both incoming and outgoing/Sent mail (on sync, send, and retroactive scans via **Run Rules Now** / `Cmd+Opt+L`).
 
 ### Contacts, Notifications & Localization
 - **Contacts Directory**: Manage contacts with search and vCard export/serialization.

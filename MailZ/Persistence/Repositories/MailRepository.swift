@@ -210,8 +210,7 @@ nonisolated final class MailRepository: Sendable {
                 sql: """
                     SELECT m.* FROM messages m
                     JOIN folders f ON f.id = m.folderId
-                    WHERE m.isOutgoing = 0
-                      AND m.isDraft = 0
+                    WHERE m.isDraft = 0
                       AND m.isDeduplicatedEcho = 0
                       AND f.role != ?
                     ORDER BY m.date ASC

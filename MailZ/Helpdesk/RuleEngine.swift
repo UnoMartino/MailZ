@@ -38,28 +38,60 @@ nonisolated enum RuleEngine {
         }
     }
 
+    private static func normalizeForMatching(_ input: String) -> String {
+        input
+            .replacingOccurrences(of: "\u{00A0}", with: " ")
+            .replacingOccurrences(of: "[\u{200B}\u{200C}\u{200D}\u{FEFF}\u{00AD}]", with: "", options: .regularExpression)
+            .split(whereSeparator: { $0.isWhitespace })
+            .joined(separator: " ")
+            .lowercased()
+    }
+
+    private static func bodyHaystacks(for message: EmailMessage) -> [String] {
+        var candidates: [String] = []
+        let plainNorm = normalizeForMatching(message.bodyPlain)
+        if !plainNorm.isEmpty {
+            candidates.append(plainNorm)
+        }
+        if let html = message.bodyHTML, !html.isEmpty {
+            let strippedNorm = normalizeForMatching(MIMEParser.stripHTMLTags(html))
+            if !strippedNorm.isEmpty && !candidates.contains(strippedNorm) {
+                candidates.append(strippedNorm)
+            }
+        }
+        return candidates
+    }
+
     private static func matches(condition: RuleCondition, message: EmailMessage) -> Bool {
-        let needle = condition.value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let needle = normalizeForMatching(condition.value)
         guard !needle.isEmpty else { return false }
 
         let haystacks: [String]
         switch condition.field {
         case .sender:
-            haystacks = [message.fromEmail.lowercased(), (message.fromName ?? "").lowercased()]
-        case .recipient:
-            let all = (message.toAddresses + message.ccAddresses).flatMap { [$0.normalizedEmail, ($0.name ?? "").lowercased()] }
-            haystacks = all
-        case .subject:
-            haystacks = [message.subject.lowercased()]
-        case .body:
-            haystacks = [message.bodyPlain.lowercased()]
-        case .any:
             haystacks = [
-                message.fromEmail.lowercased(),
-                (message.fromName ?? "").lowercased(),
-                message.subject.lowercased(),
-                message.bodyPlain.lowercased()
+                normalizeForMatching(message.fromEmail),
+                normalizeForMatching(message.fromName ?? "")
             ]
+        case .recipient:
+            haystacks = (message.toAddresses + message.ccAddresses).flatMap {
+                [normalizeForMatching($0.email), normalizeForMatching($0.name ?? "")]
+            }
+        case .subject:
+            haystacks = [normalizeForMatching(message.subject)]
+        case .body:
+            haystacks = bodyHaystacks(for: message)
+        case .any:
+            var items: [String] = [
+                normalizeForMatching(message.fromEmail),
+                normalizeForMatching(message.fromName ?? ""),
+                normalizeForMatching(message.subject)
+            ]
+            items.append(contentsOf: (message.toAddresses + message.ccAddresses).flatMap {
+                [normalizeForMatching($0.email), normalizeForMatching($0.name ?? "")]
+            })
+            items.append(contentsOf: bodyHaystacks(for: message))
+            haystacks = items
         }
 
         let nonEmpty = haystacks.filter { !$0.isEmpty }
