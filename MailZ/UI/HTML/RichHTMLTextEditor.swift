@@ -635,6 +635,9 @@ struct RichHTMLTextEditor: NSViewRepresentable {
             box-sizing: border-box;
             outline: none;
           }
+          #mailz-editor p {
+            margin: 0;
+          }
           img {
             max-width: 100%;
             height: auto;
@@ -928,6 +931,16 @@ struct RichHTMLTextEditor: NSViewRepresentable {
                   }
                   if (!csEl.textContent && csEl.children.length === 0) {
                     csEl.parentNode.removeChild(csEl);
+                  }
+                }
+                var authoredParagraphs = clone.querySelectorAll('p');
+                for (var pIdx = 0; pIdx < authoredParagraphs.length; pIdx++) {
+                  var pEl = authoredParagraphs[pIdx];
+                  if (pEl.closest && (pEl.closest('[data-mailz-quote]') || pEl.closest('[data-mailz-signature]'))) {
+                    continue;
+                  }
+                  if (!pEl.style.margin && !pEl.style.marginTop && !pEl.style.marginBottom) {
+                    pEl.style.margin = '0';
                   }
                 }
                 return clone.innerHTML;

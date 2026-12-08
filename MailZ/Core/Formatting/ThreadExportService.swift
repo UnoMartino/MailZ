@@ -79,6 +79,7 @@ enum ThreadExportService {
             color: #1f2328;
             padding: 24px;
           }
+          p { margin: 0; }
           img { max-width: 100%; height: auto; }
         </style>
         </head>

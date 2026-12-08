@@ -903,6 +903,9 @@ nonisolated enum MessageHTMLRenderer {
             width: 100%;
             box-sizing: border-box;
           }
+          p {
+            margin: 0;
+          }
           \(originalStyle)
           img {
             max-width: 100%;

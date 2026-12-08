@@ -71,6 +71,9 @@ struct HTMLPreviewWebView: NSViewRepresentable {
           #preview-root {
             padding: 10px 12px;
           }
+          p {
+            margin: 0;
+          }
           @media (prefers-color-scheme: dark) {
             html, body {
               color: #e5e5e7;
