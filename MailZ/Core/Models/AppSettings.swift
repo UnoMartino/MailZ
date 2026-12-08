@@ -138,6 +138,7 @@ nonisolated struct AppSettingsData: Codable, Sendable, Equatable {
     var defaultEditorFontSizePt: Double = 12.0
     var defaultEditorLineHeight: Double = 1.5
     var editorSpellCheckEnabled: Bool = true
+    var linkedThreadLabelPresets: [String] = ["Vendor", "RMA", "Distributor", "Internal", "Logistics"]
 
     var editorFontFamilyCSS: String {
         Self.cssFontFamily(for: defaultEditorFontFamily)
@@ -225,6 +226,8 @@ nonisolated struct AppSettingsData: Codable, Sendable, Equatable {
         defaultEditorFontSizePt = try c.decodeIfPresent(Double.self, forKey: .defaultEditorFontSizePt) ?? 12.0
         defaultEditorLineHeight = try c.decodeIfPresent(Double.self, forKey: .defaultEditorLineHeight) ?? 1.5
         editorSpellCheckEnabled = try c.decodeIfPresent(Bool.self, forKey: .editorSpellCheckEnabled) ?? true
+        let decodedPresets = try c.decodeIfPresent([String].self, forKey: .linkedThreadLabelPresets)
+        linkedThreadLabelPresets = (decodedPresets?.isEmpty == false) ? decodedPresets! : ["Vendor", "RMA", "Distributor", "Internal", "Logistics"]
     }
 }
 

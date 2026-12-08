@@ -14,12 +14,13 @@ nonisolated enum SidebarSelection: Hashable, Sendable {
     case urgentTickets
     case slaBreached
     case label(UUID)
+    case savedFilter(UUID)
 
     var isTicketMode: Bool {
         switch self {
         case .allTickets, .ticketStatus, .urgentTickets, .slaBreached:
             return true
-        case .unifiedInbox, .accountInbox, .flagged, .drafts, .contacts, .folder, .label:
+        case .unifiedInbox, .accountInbox, .flagged, .drafts, .contacts, .folder, .label, .savedFilter:
             return false
         }
     }
@@ -45,6 +46,7 @@ nonisolated struct ComposerDraftContext: Codable, Hashable, Sendable {
     var initialBodyHTML: String?
     var includeFullThreadHistory: Bool
     var rebuildHistory: Bool
+    var includeAttachments: Bool
 
     init(
         draftId: UUID = UUID(),
@@ -57,7 +59,8 @@ nonisolated struct ComposerDraftContext: Codable, Hashable, Sendable {
         initialBodyText: String? = nil,
         initialBodyHTML: String? = nil,
         includeFullThreadHistory: Bool = false,
-        rebuildHistory: Bool = false
+        rebuildHistory: Bool = false,
+        includeAttachments: Bool = false
     ) {
         self.draftId = draftId
         self.existingDraftId = existingDraftId
@@ -70,6 +73,7 @@ nonisolated struct ComposerDraftContext: Codable, Hashable, Sendable {
         self.initialBodyHTML = initialBodyHTML
         self.includeFullThreadHistory = includeFullThreadHistory
         self.rebuildHistory = rebuildHistory
+        self.includeAttachments = includeAttachments
     }
 
     init(from decoder: Decoder) throws {
@@ -85,6 +89,7 @@ nonisolated struct ComposerDraftContext: Codable, Hashable, Sendable {
         self.initialBodyHTML = try container.decodeIfPresent(String.self, forKey: .initialBodyHTML)
         self.includeFullThreadHistory = try container.decodeIfPresent(Bool.self, forKey: .includeFullThreadHistory) ?? false
         self.rebuildHistory = try container.decodeIfPresent(Bool.self, forKey: .rebuildHistory) ?? false
+        self.includeAttachments = try container.decodeIfPresent(Bool.self, forKey: .includeAttachments) ?? false
     }
 }
 
@@ -147,6 +152,7 @@ final class AppEnvironment {
         let labelRepository: LabelRepository
         let draftRepository: DraftRepository
         let ruleRepository: RuleRepository
+        let savedFilterRepository: SavedFilterRepository
         let matchingEngine: ThreadMatchingEngine
         let ticketWorkflow: TicketWorkflowService
         let mergeSplitService: ThreadMergeSplitService
@@ -172,6 +178,7 @@ final class AppEnvironment {
     private(set) var labelRepository: LabelRepository
     private(set) var draftRepository: DraftRepository
     private(set) var ruleRepository: RuleRepository
+    private(set) var savedFilterRepository: SavedFilterRepository
     private(set) var matchingEngine: ThreadMatchingEngine
     private(set) var ticketWorkflow: TicketWorkflowService
     private(set) var mergeSplitService: ThreadMergeSplitService
@@ -246,6 +253,7 @@ final class AppEnvironment {
         self.labelRepository = stack.labelRepository
         self.draftRepository = stack.draftRepository
         self.ruleRepository = stack.ruleRepository
+        self.savedFilterRepository = stack.savedFilterRepository
         self.matchingEngine = stack.matchingEngine
         self.ticketWorkflow = stack.ticketWorkflow
         self.mergeSplitService = stack.mergeSplitService
@@ -293,6 +301,7 @@ final class AppEnvironment {
         let lRepo = LabelRepository(dbManager: db)
         let dRepo = DraftRepository(dbManager: db)
         let rRepo = RuleRepository(dbManager: db)
+        let sfRepo = SavedFilterRepository(dbManager: db)
         let matcher = ThreadMatchingEngine(mailRepository: mRepo, ticketRepository: tRepo)
         let workflow = TicketWorkflowService(mailRepository: mRepo, ticketRepository: tRepo)
         let mergeSplit = ThreadMergeSplitService(
@@ -361,6 +370,7 @@ final class AppEnvironment {
             labelRepository: lRepo,
             draftRepository: dRepo,
             ruleRepository: rRepo,
+            savedFilterRepository: sfRepo,
             matchingEngine: matcher,
             ticketWorkflow: workflow,
             mergeSplitService: mergeSplit,
@@ -384,6 +394,7 @@ final class AppEnvironment {
         self.labelRepository = stack.labelRepository
         self.draftRepository = stack.draftRepository
         self.ruleRepository = stack.ruleRepository
+        self.savedFilterRepository = stack.savedFilterRepository
         self.matchingEngine = stack.matchingEngine
         self.ticketWorkflow = stack.ticketWorkflow
         self.mergeSplitService = stack.mergeSplitService

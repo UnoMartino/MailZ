@@ -38,6 +38,16 @@
         }
       }
     },
+    "%@ · %lld msgs" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld msgs"
+          }
+        }
+      }
+    },
     "%@ %@" : {
       "localizations" : {
         "en" : {
@@ -84,13 +94,29 @@
     "%lld" : {
 
     },
+    "%lld days" : {
+
+    },
     "%lld drafts" : {
 
+    },
+    "%lld filter%@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld filter%2$@ (%3$@)"
+          }
+        }
+      }
     },
     "%lld pt" : {
 
     },
     "%lld selected" : {
+
+    },
+    "+%lld" : {
 
     },
     "1 hour" : {
@@ -595,6 +621,9 @@
     "Active database: mailz-demo.sqlite" : {
 
     },
+    "Add" : {
+
+    },
     "Add %@" : {
 
     },
@@ -608,6 +637,9 @@
 
     },
     "Add condition" : {
+
+    },
+    "Add Condition" : {
 
     },
     "Add Note" : {
@@ -631,13 +663,22 @@
     "Append ticket identifier [PREFIX - XXX] to outgoing ticket subjects" : {
 
     },
+    "Apply Filter" : {
+
+    },
     "Apply Rules to Existing Messages" : {
 
     },
     "Archive" : {
 
     },
+    "Ascending" : {
+
+    },
     "Assign Label" : {
+
+    },
+    "Attach an external conversation (e.g. vendor support, RMA, distributor) to this ticket without mixing customer replies." : {
 
     },
     "Attachments (%lld)" : {
@@ -847,6 +888,9 @@
     "Check spelling while typing" : {
 
     },
+    "Clear" : {
+
+    },
     "Cmd+Shift+V plain paste · /shortcut template" : {
 
     },
@@ -854,6 +898,9 @@
 
     },
     "Color" : {
+
+    },
+    "Color:" : {
 
     },
     "Command Palette" : {
@@ -1075,6 +1122,9 @@
     "Custom Attribution Template" : {
 
     },
+    "Custom label (e.g. Vendor, RMA, Logistics)" : {
+
+    },
     "Dark Gray" : {
 
     },
@@ -1127,6 +1177,9 @@
 
     },
     "Delete Draft" : {
+
+    },
+    "Delete View" : {
 
     },
     "Demo" : {
@@ -1192,7 +1245,13 @@
         }
       }
     },
+    "Descending" : {
+
+    },
     "Digits: %lld" : {
+
+    },
+    "Direction" : {
 
     },
     "Discard Draft" : {
@@ -1210,10 +1269,19 @@
     "Drafts auto-save while composing messages." : {
 
     },
+    "Edit" : {
+
+    },
     "Edit Account..." : {
 
     },
     "Edit Note" : {
+
+    },
+    "Edit Saved View" : {
+
+    },
+    "Edit View..." : {
 
     },
     "Editing Behavior" : {
@@ -1253,6 +1321,15 @@
 
     },
     "Export..." : {
+
+    },
+    "Filter" : {
+
+    },
+    "Filter (%lld)" : {
+
+    },
+    "Filter & save view" : {
 
     },
     "Filter by /shortcut or title" : {
@@ -1380,6 +1457,9 @@
     "Format" : {
 
     },
+    "Forward with Attachments" : {
+
+    },
     "From: %@" : {
 
     },
@@ -1426,6 +1506,9 @@
 
     },
     "https://example.com" : {
+
+    },
+    "Icon" : {
 
     },
     "Icon (SF Symbol)" : {
@@ -1504,6 +1587,60 @@
     "Line Spacing" : {
 
     },
+    "Link label" : {
+
+    },
+    "Link Label" : {
+
+    },
+    "Link Thread" : {
+
+    },
+    "Link Thread to %@" : {
+
+    },
+    "Link Thread to Ticket" : {
+
+    },
+    "Link Thread..." : {
+
+    },
+    "Linked Thread Names" : {
+
+    },
+    "Linked Threads" : {
+
+    },
+    "Linked to %@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Linked to %1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "Linked to ticket %@ (%@) - click to open" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Linked to ticket %1$@ (%2$@) - click to open"
+          }
+        }
+      }
+    },
+    "Linked: %@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Linked: %1$@ (%2$@)"
+          }
+        }
+      }
+    },
     "Live Preview" : {
 
     },
@@ -1568,6 +1705,9 @@
 
     },
     "Match" : {
+
+    },
+    "Match value..." : {
 
     },
     "Merge" : {
@@ -1640,10 +1780,22 @@
     "New Contact" : {
 
     },
+    "New preset name (e.g. Service, Warranty)" : {
+
+    },
+    "New Saved View" : {
+
+    },
     "Newest first" : {
 
     },
     "Newest message on top" : {
+
+    },
+    "No" : {
+
+    },
+    "No Accounts" : {
 
     },
     "No accounts configured" : {
@@ -1661,16 +1813,25 @@
     "No file attachments in this conversation." : {
 
     },
+    "No filter conditions active — only sorting will be applied." : {
+
+    },
     "No helpdesk tickets match this filter." : {
 
     },
     "No internal notes yet." : {
 
     },
+    "No Labels" : {
+
+    },
     "No labels assigned." : {
 
     },
     "No labels created" : {
+
+    },
+    "No linked threads (e.g. Vendor, RMA)." : {
 
     },
     "No Matching Commands" : {
@@ -1686,6 +1847,9 @@
 
     },
     "No POP3 accounts configured." : {
+
+    },
+    "No preset names configured." : {
 
     },
     "No Templates" : {
@@ -1712,6 +1876,9 @@
     "Notifications & Dock Badge" : {
 
     },
+    "of the following conditions:" : {
+
+    },
     "of the following rules:" : {
 
     },
@@ -1736,10 +1903,19 @@
     "Open in Window" : {
 
     },
+    "Open Linked Thread in New Window" : {
+
+    },
     "Open Message in New Window" : {
 
     },
+    "Open Read-Only" : {
+
+    },
     "Open Thread in New Window" : {
+
+    },
+    "Open ticket %@" : {
 
     },
     "Orange" : {
@@ -1881,6 +2057,9 @@
     "Quick Command Palette (Cmd+K)" : {
 
     },
+    "Quick Look (Read-Only)" : {
+
+    },
     "Quick Reply" : {
 
     },
@@ -1920,13 +2099,25 @@
     "Remote images are blocked to protect privacy." : {
 
     },
+    "Remove" : {
+
+    },
     "Remove %@" : {
+
+    },
+    "Remove Attachment" : {
 
     },
     "Remove condition" : {
 
     },
+    "Remove Condition" : {
+
+    },
     "Remove from server after %lld days" : {
+
+    },
+    "Remove preset" : {
 
     },
     "Remove Ticket Designation" : {
@@ -1938,6 +2129,9 @@
     "Remove Ticket Designation?" : {
 
     },
+    "Rename Link Label" : {
+
+    },
     "Rendered Preview" : {
 
     },
@@ -1945,6 +2139,12 @@
 
     },
     "Reply All active" : {
+
+    },
+    "Reset" : {
+
+    },
+    "Reset Defaults" : {
 
     },
     "Reset Demo Database" : {
@@ -1971,6 +2171,21 @@
     "Save" : {
 
     },
+    "Save & Open View" : {
+
+    },
+    "Save as View in Sidebar" : {
+
+    },
+    "Save View" : {
+
+    },
+    "Saved Sidebar View" : {
+
+    },
+    "Saved Views" : {
+
+    },
     "Scan older emails and apply enabled automation rules" : {
 
     },
@@ -1981,6 +2196,9 @@
 
     },
     "Search target thread or ticket code..." : {
+
+    },
+    "Search thread subject, sender, or ticket code..." : {
 
     },
     "Security" : {
@@ -2415,6 +2633,18 @@
     "SMTP Username" : {
 
     },
+    "Sort & Filter Conversations" : {
+
+    },
+    "Sort by" : {
+
+    },
+    "Sort conversations" : {
+
+    },
+    "Sort Order" : {
+
+    },
     "Split into New Thread" : {
 
     },
@@ -2653,6 +2883,9 @@
     "Title" : {
 
     },
+    "to" : {
+
+    },
     "To:" : {
 
     },
@@ -2672,6 +2905,9 @@
 
     },
     "Unflag %lld" : {
+
+    },
+    "Unlink Thread" : {
 
     },
     "Unread" : {
@@ -2698,6 +2934,9 @@
     "Variables:" : {
 
     },
+    "View Name (e.g. Unread Last 7 Days)" : {
+
+    },
     "VIP" : {
 
     },
@@ -2714,6 +2953,9 @@
 
     },
     "Yellow" : {
+
+    },
+    "Yes" : {
 
     }
   },

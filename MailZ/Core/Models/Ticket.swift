@@ -136,3 +136,34 @@ nonisolated struct TicketMessageLink: Identifiable, Codable, Hashable, Sendable,
         self.createdAt = createdAt
     }
 }
+
+nonisolated struct TicketLinkedThread: Identifiable, Codable, Hashable, Sendable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "ticket_linked_threads"
+
+    var id: UUID
+    var ticketId: UUID
+    var threadId: UUID
+    var label: String
+    var createdAt: Date
+
+    init(
+        id: UUID = UUID(),
+        ticketId: UUID,
+        threadId: UUID,
+        label: String,
+        createdAt: Date = Date()
+    ) {
+        self.id = id
+        self.ticketId = ticketId
+        self.threadId = threadId
+        self.label = label
+        self.createdAt = createdAt
+    }
+}
+
+nonisolated struct TicketLinkedThreadSummary: Identifiable, Hashable, Sendable {
+    var id: UUID { link.id }
+    var link: TicketLinkedThread
+    var thread: EmailThread
+    var accountDisplayName: String
+}

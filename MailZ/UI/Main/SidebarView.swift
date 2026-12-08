@@ -11,8 +11,17 @@ struct SidebarView: View {
     @State private var flaggedCount: Int = 0
     @State private var draftCount: Int = 0
     @State private var contactCount: Int = 0
+    private struct SavedFilterCount: Identifiable, Equatable {
+        let filter: SavedFilter
+        let count: Int
+        var id: UUID { filter.id }
+    }
+
     @State private var labelSummaries: [LabelCountSummary] = []
     @State private var ticketCounts = TicketCounts()
+    @State private var savedFilters: [SavedFilterCount] = []
+    @State private var showNewFilterSheet: Bool = false
+    @State private var editingSavedFilter: SavedFilter? = nil
 
     var body: some View {
         List(selection: $selection) {
@@ -107,6 +116,8 @@ struct SidebarView: View {
                 }
             }
 
+            savedViewsSection
+
             Section("sidebar.section.accounts") {
                 if accounts.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
@@ -195,6 +206,77 @@ struct SidebarView: View {
         .task(id: env.sidebarRefreshToken) {
             await reloadSidebar()
         }
+        .sheet(isPresented: $showNewFilterSheet) {
+            FilterBuilderSheet(
+                initialSpec: ConversationFilterSpec(),
+                editingSavedFilter: nil,
+                defaultSaveAsView: true,
+                onApply: { _ in },
+                onSaved: { saved in
+                    selection = .savedFilter(saved.id)
+                }
+            )
+        }
+        .sheet(item: $editingSavedFilter) { filter in
+            FilterBuilderSheet(
+                initialSpec: filter.filterSpec,
+                editingSavedFilter: filter,
+                defaultSaveAsView: true,
+                onApply: { _ in },
+                onSaved: { saved in
+                    selection = .savedFilter(saved.id)
+                }
+            )
+        }
+    }
+
+    @ViewBuilder
+    private var savedViewsSection: some View {
+        Section {
+            ForEach(savedFilters) { entry in
+                savedViewRow(entry)
+            }
+        } header: {
+            HStack {
+                Text("Saved Views")
+                Spacer()
+                Button {
+                    showNewFilterSheet = true
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.plain)
+                .help("New Saved View")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func savedViewRow(_ entry: SavedFilterCount) -> some View {
+        Label {
+            Text(entry.filter.name)
+        } icon: {
+            Image(systemName: entry.filter.iconName)
+                .foregroundStyle(Color(hexString: entry.filter.colorHex))
+        }
+        .badge(entry.count)
+        .tag(SidebarSelection.savedFilter(entry.filter.id))
+        .contextMenu {
+            Button("Edit View...") {
+                editingSavedFilter = entry.filter
+            }
+            Divider()
+            Button("Delete View", role: .destructive) {
+                Task {
+                    try? await env.savedFilterRepository.delete(id: entry.filter.id)
+                    if case .savedFilter(entry.filter.id) = selection {
+                        selection = .unifiedInbox
+                    }
+                    env.triggerRefresh([.sidebar])
+                }
+            }
+        }
     }
 
     private var sidebarStatusBar: some View {
@@ -282,6 +364,12 @@ struct SidebarView: View {
         let newTicketCounts = (try? await env.ticketRepository.fetchCounts(
             defaultSLAMinutes: env.settingsStore.data.defaultSLAMinutes
         )) ?? TicketCounts()
+        let rawFilters = (try? await env.savedFilterRepository.fetchAll()) ?? []
+        var newSavedFilters: [SavedFilterCount] = []
+        for sf in rawFilters {
+            let cnt = (try? await env.mailRepository.countThreads(matching: sf.filterSpec)) ?? 0
+            newSavedFilters.append(SavedFilterCount(filter: sf, count: cnt))
+        }
 
         if expandedAccountIds != updatedExpanded { expandedAccountIds = updatedExpanded }
         if accounts != fetchedAccounts { accounts = fetchedAccounts }
@@ -292,5 +380,6 @@ struct SidebarView: View {
         if contactCount != newContactCount { contactCount = newContactCount }
         if labelSummaries != newLabelSummaries { labelSummaries = newLabelSummaries }
         if ticketCounts != newTicketCounts { ticketCounts = newTicketCounts }
+        if savedFilters != newSavedFilters { savedFilters = newSavedFilters }
     }
 }

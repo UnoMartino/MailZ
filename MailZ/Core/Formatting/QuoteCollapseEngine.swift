@@ -62,6 +62,20 @@ nonisolated enum QuoteCollapseEngine {
         var hasExactDate: Bool
     }
 
+    private static let regexCacheLock = OSAllocatedUnfairLock<[String: NSRegularExpression]>(initialState: [:])
+
+    private static func compiledRegex(_ pattern: String, options: NSRegularExpression.Options = []) -> NSRegularExpression? {
+        let cacheKey = "\(options.rawValue):\(pattern)"
+        if let cached = regexCacheLock.withLock({ $0[cacheKey] }) {
+            return cached
+        }
+        guard let compiled = try? NSRegularExpression(pattern: pattern, options: options) else {
+            return nil
+        }
+        regexCacheLock.withLock { $0[cacheKey] = compiled }
+        return compiled
+    }
+
     private static let dateFormatterLock = OSAllocatedUnfairLock<[DateFormatter]>(initialState: {
         let formatsWithLocale: [(String, String)] = [
             ("EEEE, d MMMM yyyy HH:mm:ss", "pl_PL"),
@@ -214,7 +228,7 @@ nonisolated enum QuoteCollapseEngine {
         var offsets: [Int] = []
 
         for pattern in turnPatterns {
-            guard let regex = try? NSRegularExpression(pattern: pattern, options: []) else { continue }
+            guard let regex = compiledRegex(pattern) else { continue }
             for match in regex.matches(in: collapsedHTML, range: fullRange) {
                 offsets.append(match.range.location)
             }
@@ -240,8 +254,8 @@ nonisolated enum QuoteCollapseEngine {
     ) -> String.Index? {
         let senderPattern = "(?i)(?:<div\\b[^>]*>\\s*|<p\\b[^>]*>\\s*|<br\\s*/?>\\s*|\\n\\s*|^)(?:<(?:span|b|strong|font)\\b[^>]*>\\s*)*(?:From|Od|Von|De|Da|Van)\\s*:"
         let companionPattern = "(?im)(?:^|\\s)(?:Sent|Wysłano|Wyslano|Date|Data|Gesendet|Envoyé|Envoye|Inviato|Verzonden|To|Do|An|À|A|Subject|Temat|Betreff|Objet|Oggetto|Onderwerp)\\s*:"
-        guard let senderRegex = try? NSRegularExpression(pattern: senderPattern, options: []),
-              let companionRegex = try? NSRegularExpression(pattern: companionPattern, options: []) else {
+        guard let senderRegex = compiledRegex(senderPattern),
+              let companionRegex = compiledRegex(companionPattern) else {
             return nil
         }
 
@@ -281,7 +295,7 @@ nonisolated enum QuoteCollapseEngine {
         var bestSplitIndex: String.Index?
 
         for rule in rules {
-            guard let regex = try? NSRegularExpression(pattern: rule.pattern, options: []) else { continue }
+            guard let regex = compiledRegex(rule.pattern) else { continue }
             let matches = regex.matches(in: html, range: fullRange)
             for match in matches {
                 guard let matchRange = Range(match.range, in: html) else { continue }
@@ -377,7 +391,7 @@ nonisolated enum QuoteCollapseEngine {
         tagName: String
     ) -> Bool {
         let pattern = "(?i)<(/?)\(NSRegularExpression.escapedPattern(for: tagName))\\b[^>]*>"
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: []) else {
+        guard let regex = compiledRegex(pattern) else {
             return false
         }
         let searchRange = NSRange(containerStart..<html.endIndex, in: html)
@@ -437,12 +451,13 @@ nonisolated enum QuoteCollapseEngine {
     }
 
     private static func countMatches(pattern: String, in text: String) -> Int {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: []) else { return 0 }
+        guard let regex = compiledRegex(pattern) else { return 0 }
         return regex.numberOfMatches(in: text, range: NSRange(text.startIndex..<text.endIndex, in: text))
     }
 
     private static func containsImageTag(_ html: String) -> Bool {
-        html.range(of: "(?i)<img\\b", options: .regularExpression) != nil
+        guard let regex = compiledRegex("(?i)<img\\b") else { return false }
+        return regex.firstMatch(in: html, range: NSRange(html.startIndex..<html.endIndex, in: html)) != nil
     }
 
     private static func isContiguousTrailingQuote(
@@ -1180,7 +1195,7 @@ nonisolated enum QuoteCollapseEngine {
         let scanLimit = html.index(html.startIndex, offsetBy: 2800, limitedBy: html.endIndex) ?? html.endIndex
         let scanSlice = String(html[..<scanLimit])
         let breakPattern = "(?is)(?:</(?:p|div|li|tr|h[1-6])\\s*>|<br\\s*/?>|\\r?\\n)"
-        guard let breakRegex = try? NSRegularExpression(pattern: breakPattern, options: []) else {
+        guard let breakRegex = compiledRegex(breakPattern) else {
             return nil
         }
 
@@ -1284,7 +1299,7 @@ nonisolated enum QuoteCollapseEngine {
 
     private static func matchHeaderKeyValue(in line: String) -> (HeaderFieldKey, String)? {
         let pattern = "^(?i)(From|Od|Von|De|Da|Van|Sent|Wysłano|Wyslano|Date|Data|Gesendet|Envoyé|Envoye|Inviato|Verzonden|To|Do|An|À|A|Cc|DW|Kopia|Subject|Temat|Betreff|Objet|Oggetto|Onderwerp|Reply-To|Odpowiedz\\s+do)\\s*:\\s*(.*)$"
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: []) else { return nil }
+        guard let regex = compiledRegex(pattern) else { return nil }
         let nsRange = NSRange(line.startIndex..<line.endIndex, in: line)
         guard let match = regex.firstMatch(in: line, range: nsRange),
               let keyRange = Range(match.range(at: 1), in: line),
@@ -1336,7 +1351,7 @@ nonisolated enum QuoteCollapseEngine {
         ).trimmingCharacters(in: .whitespacesAndNewlines)
 
         let extractPattern = "^(?i)(?:W\\s+dniu|Dnia|On|Am|Le|Il)\\s+(.+?)\\s*(?:napisał\\(a\\)|napisał|napisała|wrote|schrieb|a\\s+écrit|ha\\s+scritto)\\s*:?$"
-        guard let regex = try? NSRegularExpression(pattern: extractPattern, options: []) else { return nil }
+        guard let regex = compiledRegex(extractPattern) else { return nil }
         let nsRange = NSRange(cleanText.startIndex..<cleanText.endIndex, in: cleanText)
         guard let match = regex.firstMatch(in: cleanText, range: nsRange),
               let midRange = Range(match.range(at: 1), in: cleanText) else {
@@ -1479,7 +1494,7 @@ nonisolated enum QuoteCollapseEngine {
             .replacingOccurrences(of: "&apos;", with: "'")
 
         guard decoded.contains("&#"),
-              let numRegex = try? NSRegularExpression(pattern: "&#(?:x([0-9a-fA-F]+)|(\\d+));", options: []) else {
+              let numRegex = compiledRegex("&#(?:x([0-9a-fA-F]+)|(\\d+));") else {
             return decoded
         }
 

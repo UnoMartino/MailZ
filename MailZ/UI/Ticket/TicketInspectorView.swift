@@ -4,12 +4,14 @@ import SwiftUI
 
 struct TicketInspectorView: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(\.openWindow) private var openWindow
     let ticket: Ticket?
     let threadId: UUID?
     let account: Account?
 
     @State private var notes: [TicketNote] = []
     @State private var links: [TicketMessageLink] = []
+    @State private var linkedThreads: [TicketLinkedThreadSummary] = []
     @State private var allAttachments: [ThreadAttachmentEntry] = []
     @State private var showInlineAttachments: Bool = false
     @State private var assignedLabels: [MailLabel] = []
@@ -24,7 +26,11 @@ struct TicketInspectorView: View {
     @State private var isSaving: Bool = false
     @State private var showRemoveTicketConfirmation: Bool = false
     @State private var showMergeSheet: Bool = false
+    @State private var showLinkThreadSheet: Bool = false
+    @State private var renamingLinkId: UUID?
+    @State private var renamingLinkLabel: String = ""
     @State private var showExportSheet: Bool = false
+    @State private var isPreparingExport: Bool = false
     @State private var quickLookURL: URL?
     @State private var quickLookURLs: [URL] = []
     @State private var isBulkAttachmentWorking: Bool = false
@@ -48,6 +54,8 @@ struct TicketInspectorView: View {
                     internalNotesSection(ticket)
                     Divider()
                     attachmentsSection
+                    Divider()
+                    linkedThreadsSection(ticket)
                     Divider()
                     rulesSummarySection(ticket)
                     if !links.isEmpty {
@@ -79,6 +87,20 @@ struct TicketInspectorView: View {
                     sourceTitle: ticket?.subject ?? threadForExport?.displaySubject ?? "Thread"
                 ) { targetThreadId in
                     env.selectedThreadId = targetThreadId
+                }
+                .environment(env)
+            }
+        }
+        .sheet(isPresented: $showLinkThreadSheet) {
+            if let ticket {
+                LinkThreadToTicketSheet(
+                    ticket: ticket,
+                    existingLinkedThreadIds: Set(linkedThreads.map(\.link.threadId))
+                ) { _ in
+                    Task {
+                        await loadTicketDetails()
+                        env.triggerRefresh([.list, .thread, .inspector])
+                    }
                 }
                 .environment(env)
             }
@@ -119,6 +141,8 @@ struct TicketInspectorView: View {
         .onChange(of: ticket?.id) { _, _ in
             editingNoteId = nil
             editingNoteBody = ""
+            renamingLinkId = nil
+            renamingLinkLabel = ""
         }
     }
 
@@ -311,8 +335,12 @@ struct TicketInspectorView: View {
 
     @ViewBuilder
     private var attachmentsSection: some View {
-        let hasInline = allAttachments.contains(where: { $0.attachment.isInline })
-        let displayed = showInlineAttachments ? allAttachments : allAttachments.filter { !$0.attachment.isInline }
+        let hasInline = allAttachments.contains(where: {
+            Attachment.isEffectivelyInline($0.attachment, inHTML: $0.message.bodyHTML)
+        })
+        let displayed = showInlineAttachments
+            ? allAttachments
+            : allAttachments.filter { !Attachment.isEffectivelyInline($0.attachment, inHTML: $0.message.bodyHTML) }
 
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -657,11 +685,26 @@ struct TicketInspectorView: View {
                 .controlSize(.small)
 
                 Button {
-                    showExportSheet = true
+                    guard !isPreparingExport else { return }
+                    let resolvedThreadId = threadId ?? ticket.threadId
+                    isPreparingExport = true
+                    Task {
+                        let msgs = (try? await env.mailRepository.fetchMessages(threadId: resolvedThreadId)) ?? []
+                        let attsMap = (try? await env.mailRepository.fetchAttachmentsMap(messageIds: msgs.map(\.id))) ?? [:]
+                        messagesForExport = msgs
+                        attachmentsMapForExport = attsMap
+                        isPreparingExport = false
+                        showExportSheet = true
+                    }
                 } label: {
-                    Label("Export", systemImage: "square.and.arrow.up")
+                    if isPreparingExport {
+                        ProgressView().controlSize(.mini)
+                    } else {
+                        Label("Export", systemImage: "square.and.arrow.up")
+                    }
                 }
                 .controlSize(.small)
+                .disabled(isPreparingExport)
             }
 
             Button(role: .destructive) {
@@ -703,6 +746,137 @@ struct TicketInspectorView: View {
             }
         }
         .padding(.top, 16)
+    }
+
+    @ViewBuilder
+    private func linkedThreadsSection(_ ticket: Ticket) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label("Linked Threads", systemImage: "link")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                if !linkedThreads.isEmpty {
+                    Text("\(linkedThreads.count)")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(.quaternary, in: Capsule())
+                }
+                Spacer()
+                Button {
+                    showLinkThreadSheet = true
+                } label: {
+                    Image(systemName: "plus.circle")
+                        .font(.caption)
+                }
+                .buttonStyle(.borderless)
+                .help("Link Thread to Ticket")
+            }
+
+            if linkedThreads.isEmpty {
+                Text("No linked threads (e.g. Vendor, RMA).")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(linkedThreads) { entry in
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            Text(entry.link.label)
+                                .font(.caption2.weight(.semibold))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color.indigo.opacity(0.14), in: Capsule())
+                                .foregroundStyle(Color.indigo)
+
+                            Spacer()
+
+                            Button {
+                                openWindow(id: "thread-window", value: ThreadWindowContext(
+                                    threadId: entry.link.threadId,
+                                    ticketId: nil
+                                ))
+                            } label: {
+                                Image(systemName: "macwindow.badge.plus")
+                                    .font(.caption2)
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Open Linked Thread in New Window")
+
+                            Button {
+                                renamingLinkId = entry.link.id
+                                renamingLinkLabel = entry.link.label
+                            } label: {
+                                Image(systemName: "pencil")
+                                    .font(.caption2)
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Rename Link Label")
+
+                            Button(role: .destructive) {
+                                Task {
+                                    try? await env.ticketWorkflow.unlinkThreadFromTicket(
+                                        linkId: entry.link.id,
+                                        ticketId: ticket.id
+                                    )
+                                    await loadTicketDetails()
+                                    env.triggerRefresh([.list, .thread, .inspector])
+                                }
+                            } label: {
+                                Image(systemName: "xmark.circle")
+                                    .font(.caption2)
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Unlink Thread")
+                        }
+
+                        if renamingLinkId == entry.link.id {
+                            HStack(spacing: 4) {
+                                TextField("Link label", text: $renamingLinkLabel)
+                                    .textFieldStyle(.roundedBorder)
+                                    .font(.caption)
+                                Button("Save") {
+                                    let trimmed = renamingLinkLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+                                    guard !trimmed.isEmpty else { return }
+                                    Task {
+                                        try? await env.ticketWorkflow.updateLinkedThreadLabel(
+                                            linkId: entry.link.id,
+                                            ticketId: ticket.id,
+                                            label: trimmed
+                                        )
+                                        renamingLinkId = nil
+                                        renamingLinkLabel = ""
+                                        await loadTicketDetails()
+                                        env.triggerRefresh([.list, .thread, .inspector])
+                                    }
+                                }
+                                .controlSize(.small)
+                                Button("action.cancel") {
+                                    renamingLinkId = nil
+                                    renamingLinkLabel = ""
+                                }
+                                .controlSize(.small)
+                            }
+                        }
+
+                        Text(entry.thread.displaySubject)
+                            .font(.caption.weight(.medium))
+                            .lineLimit(2)
+
+                        Text("\(entry.thread.participantSummary) · \(entry.thread.messageCount) msgs")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    .padding(8)
+                    .background(Color.indigo.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(Color.indigo.opacity(0.18), lineWidth: 1)
+                    )
+                }
+            }
+        }
     }
 
     private func ensureDownloadedEntries(_ entries: [ThreadAttachmentEntry]) async -> [ThreadAttachmentEntry] {
@@ -779,23 +953,20 @@ struct TicketInspectorView: View {
         allLabels = (try? await env.labelRepository.fetchAll()) ?? []
 
         let resolvedThreadId = threadId ?? ticket?.threadId
+        messagesForExport = []
+        attachmentsMapForExport = [:]
         if let resolvedThreadId {
             assignedLabels = (try? await env.labelRepository.fetchLabels(forThreadId: resolvedThreadId)) ?? []
             allAttachments = (try? await env.mailRepository.fetchAllAttachmentsForThread(threadId: resolvedThreadId)) ?? []
             threadForExport = try? await env.mailRepository.fetchThread(id: resolvedThreadId)
-            let msgs = (try? await env.mailRepository.fetchMessages(threadId: resolvedThreadId)) ?? []
-            messagesForExport = msgs
-            attachmentsMapForExport = (try? await env.mailRepository.fetchAttachmentsMap(messageIds: msgs.map(\.id))) ?? [:]
-            if let newest = msgs.max(by: { $0.date < $1.date }) {
-                lastMessageDate = newest.date
-                lastMessageIsOutgoing = newest.isOutgoing
+            if let meta = try? await env.mailRepository.fetchLatestMessageMeta(threadId: resolvedThreadId) {
+                lastMessageDate = meta.date
+                lastMessageIsOutgoing = meta.isOutgoing
             }
         } else {
             assignedLabels = []
             allAttachments = []
             threadForExport = nil
-            messagesForExport = []
-            attachmentsMapForExport = [:]
         }
 
         if let account {
@@ -806,9 +977,11 @@ struct TicketInspectorView: View {
         guard let ticket else {
             notes = []
             links = []
+            linkedThreads = []
             return
         }
         notes = (try? await env.ticketRepository.fetchNotes(ticketId: ticket.id)) ?? []
         links = (try? await env.ticketRepository.fetchMessageLinks(ticketId: ticket.id)) ?? []
+        linkedThreads = (try? await env.ticketRepository.fetchLinkedThreads(ticketId: ticket.id)) ?? []
     }
 }

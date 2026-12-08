@@ -118,6 +118,23 @@ struct SingleMessageWindowView: View {
                                 Label("action.forward", systemImage: "arrowshape.turn.up.right")
                             }
 
+                            let forwardFiles = attachments.filter {
+                                !Attachment.isEffectivelyInline($0, inHTML: message.bodyHTML)
+                            }
+                            Button {
+                                openWindow(id: "composer", value: ComposerDraftContext(
+                                    mode: .forward,
+                                    accountId: message.accountId,
+                                    threadId: message.threadId,
+                                    referenceMessageId: message.id,
+                                    ticketId: ticket?.id,
+                                    includeAttachments: true
+                                ))
+                            } label: {
+                                Label("Forward with Attachments", systemImage: "paperclip")
+                            }
+                            .disabled(forwardFiles.isEmpty)
+
                             Spacer()
 
                             Toggle(isOn: $forceOriginalColors) {
@@ -138,7 +155,9 @@ struct SingleMessageWindowView: View {
 
                         Divider()
 
-                        let files = attachments.filter { !$0.isInline && $0.contentId == nil }
+                        let files = attachments.filter {
+                            !Attachment.isEffectivelyInline($0, inHTML: message.bodyHTML)
+                        }
                         if !files.isEmpty {
                             HStack(spacing: 8) {
                                 Label("Attachments (\(files.count))", systemImage: "paperclip")

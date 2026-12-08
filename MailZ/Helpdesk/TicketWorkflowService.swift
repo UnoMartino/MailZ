@@ -212,4 +212,29 @@ nonisolated final class TicketWorkflowService: Sendable {
     func deleteNote(id: UUID) async throws {
         try await ticketRepository.deleteNote(id: id)
     }
+
+    func linkThreadToTicket(ticketId: UUID, threadId: UUID, label: String) async throws -> TicketLinkedThread {
+        let link = try await ticketRepository.linkThread(ticketId: ticketId, threadId: threadId, label: label)
+        if var ticket = try await ticketRepository.fetchTicket(id: ticketId) {
+            ticket.updatedAt = Date()
+            try await ticketRepository.saveTicket(ticket)
+        }
+        return link
+    }
+
+    func updateLinkedThreadLabel(linkId: UUID, ticketId: UUID, label: String) async throws {
+        try await ticketRepository.updateLinkedThreadLabel(linkId: linkId, label: label)
+        if var ticket = try await ticketRepository.fetchTicket(id: ticketId) {
+            ticket.updatedAt = Date()
+            try await ticketRepository.saveTicket(ticket)
+        }
+    }
+
+    func unlinkThreadFromTicket(linkId: UUID, ticketId: UUID) async throws {
+        try await ticketRepository.unlinkThread(linkId: linkId)
+        if var ticket = try await ticketRepository.fetchTicket(id: ticketId) {
+            ticket.updatedAt = Date()
+            try await ticketRepository.saveTicket(ticket)
+        }
+    }
 }

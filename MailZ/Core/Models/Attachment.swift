@@ -54,4 +54,30 @@ nonisolated struct Attachment: Identifiable, Codable, Hashable, Sendable, Fetcha
         cleaned = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
         return cleaned.isEmpty ? nil : cleaned
     }
+
+    static func isCIDReferenced(_ rawContentId: String?, inHTML bodyHTML: String?) -> Bool {
+        guard let cid = normalizeContentId(rawContentId)?.lowercased(),
+              !cid.isEmpty,
+              let bodyHTML,
+              !bodyHTML.isEmpty else {
+            return false
+        }
+        let lowerHTML = bodyHTML.lowercased()
+        if lowerHTML.contains("cid:\(cid)") {
+            return true
+        }
+        if let encoded = cid.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)?.lowercased(),
+           encoded != cid,
+           lowerHTML.contains("cid:\(encoded)") {
+            return true
+        }
+        return false
+    }
+
+    static func isEffectivelyInline(_ attachment: Attachment, inHTML bodyHTML: String?) -> Bool {
+        guard attachment.mimeType.lowercased().hasPrefix("image/") else {
+            return false
+        }
+        return isCIDReferenced(attachment.contentId, inHTML: bodyHTML)
+    }
 }

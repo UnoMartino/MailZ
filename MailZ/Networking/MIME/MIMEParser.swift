@@ -69,6 +69,14 @@ nonisolated enum MIMEParser {
         )
 
         let bodyHTML = htmlParts.isEmpty ? nil : htmlParts.joined(separator: "\n")
+        for idx in attachments.indices {
+            let lowerMIME = attachments[idx].mimeType.lowercased()
+            if !lowerMIME.hasPrefix("image/") {
+                attachments[idx].isInline = false
+            } else {
+                attachments[idx].isInline = Attachment.isCIDReferenced(attachments[idx].contentId, inHTML: bodyHTML)
+            }
+        }
         let bodyPlain: String
         if !plainParts.isEmpty {
             bodyPlain = plainParts.joined(separator: "\n")
@@ -137,6 +145,40 @@ nonisolated enum MIMEParser {
 
         let dispositionRaw = headerValue("content-disposition", in: headers) ?? ""
         let (dispType, dispParams) = parseParameterizedHeader(dispositionRaw)
+
+        if lowerMime == "message/rfc822" {
+            let nested = parse(rawData: decodedData)
+            let rawName = dispParams["filename"] ?? ctParams["name"]
+            let decodedName = rawName.map { RFC2047Decoder.decode($0) }
+            let fallbackSubject = nested.subject.trimmingCharacters(in: .whitespacesAndNewlines)
+            let safeSubjectName = fallbackSubject.isEmpty
+                ? "forwarded-message-\(attachments.count + 1)"
+                : String(fallbackSubject.prefix(64))
+                    .replacingOccurrences(of: "/", with: "-")
+                    .replacingOccurrences(of: ":", with: "-")
+            let emlFilename = (decodedName?.isEmpty == false)
+                ? decodedName!
+                : "\(safeSubjectName).eml"
+            if !decodedData.isEmpty {
+                attachments.append(ParsedAttachment(
+                    filename: emlFilename,
+                    mimeType: "message/rfc822",
+                    contentId: nil,
+                    isInline: false,
+                    data: decodedData,
+                    partSpecifier: partSpecifier
+                ))
+            }
+            attachments.append(contentsOf: nested.attachments)
+            if plainParts.isEmpty && !nested.bodyPlain.isEmpty {
+                plainParts.append(nested.bodyPlain)
+            }
+            if htmlParts.isEmpty, let nestedHTML = nested.bodyHTML, !nestedHTML.isEmpty {
+                htmlParts.append(nestedHTML)
+            }
+            return
+        }
+
         var contentId = Attachment.normalizeContentId(headerValue("content-id", in: headers))
         if contentId == nil, lowerMime.hasPrefix("image/"),
            let contentLoc = headerValue("content-location", in: headers)?
@@ -154,7 +196,7 @@ nonisolated enum MIMEParser {
             && !lowerMime.hasPrefix("text/plain")
             && !lowerMime.hasPrefix("text/html")
 
-        if isAttachmentDisposition || isInlineMedia || (filename != nil && !lowerMime.hasPrefix("text/")) {
+        if isAttachmentDisposition || isInlineMedia || (filename != nil && lowerMime != "text/html") {
             let resolvedFilename = (filename?.isEmpty == false)
                 ? filename!
                 : "attachment-\(attachments.count + 1).\(Self.fileExtension(forMIME: lowerMime))"
@@ -162,7 +204,7 @@ nonisolated enum MIMEParser {
                 filename: resolvedFilename,
                 mimeType: lowerMime,
                 contentId: contentId,
-                isInline: contentId != nil || dispType.lowercased() == "inline",
+                isInline: lowerMime.hasPrefix("image/") && (contentId != nil || dispType.lowercased() == "inline"),
                 data: decodedData,
                 partSpecifier: partSpecifier
             ))
@@ -271,23 +313,61 @@ nonisolated enum MIMEParser {
 
         let mainType = segments.first?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "text/plain"
         var params: [String: String] = [:]
+        var continuations: [String: [(index: Int, value: String, extended: Bool)]] = [:]
+
         for segment in segments.dropFirst() {
             guard let eq = segment.firstIndex(of: "=") else { continue }
-            var key = String(segment[..<eq]).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let key = String(segment[..<eq]).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             var val = String(segment[segment.index(after: eq)...]).trimmingCharacters(in: .whitespacesAndNewlines)
             if val.hasPrefix("\""), val.hasSuffix("\""), val.count >= 2 {
                 val = String(val.dropFirst().dropLast())
             }
-            if key.hasSuffix("*") {
-                key = String(key.dropLast())
-                if let firstQuote = val.firstIndex(of: "'"),
-                   let secondQuote = val[val.index(after: firstQuote)...].firstIndex(of: "'") {
-                    let encoded = String(val[val.index(after: secondQuote)...])
-                    val = encoded.removingPercentEncoding ?? encoded
+
+            if let starIdx = key.firstIndex(of: "*") {
+                let baseKey = String(key[..<starIdx])
+                let suffix = String(key[key.index(after: starIdx)...])
+                if suffix.isEmpty {
+                    if let firstQuote = val.firstIndex(of: "'"),
+                       let secondQuote = val[val.index(after: firstQuote)...].firstIndex(of: "'") {
+                        let encoded = String(val[val.index(after: secondQuote)...])
+                        val = encoded.removingPercentEncoding ?? encoded
+                    }
+                    params[baseKey] = val
+                } else {
+                    let isExtended = suffix.hasSuffix("*")
+                    let indexDigits = isExtended ? String(suffix.dropLast()) : suffix
+                    if let idx = Int(indexDigits) {
+                        continuations[baseKey, default: []].append((idx, val, isExtended))
+                    } else {
+                        params[baseKey] = val
+                    }
                 }
+                continue
             }
+
             params[key] = val
         }
+
+        for (baseKey, parts) in continuations where params[baseKey] == nil {
+            let sorted = parts.sorted { $0.index < $1.index }
+            var combined = ""
+            for (pos, part) in sorted.enumerated() {
+                var chunk = part.value
+                if part.extended {
+                    if pos == 0,
+                       let firstQuote = chunk.firstIndex(of: "'"),
+                       let secondQuote = chunk[chunk.index(after: firstQuote)...].firstIndex(of: "'") {
+                        chunk = String(chunk[chunk.index(after: secondQuote)...])
+                    }
+                    chunk = chunk.removingPercentEncoding ?? chunk
+                }
+                combined += chunk
+            }
+            if !combined.isEmpty {
+                params[baseKey] = combined
+            }
+        }
+
         return (mainType, params)
     }
 
@@ -471,15 +551,23 @@ nonisolated enum MIMEParser {
         return iso.date(from: cleaned)
     }
 
+    private static let styleTagRegex = try! NSRegularExpression(pattern: "(?is)<style[^>]*>.*?</style>", options: [])
+    private static let scriptTagRegex = try! NSRegularExpression(pattern: "(?is)<script[^>]*>.*?</script>", options: [])
+    private static let htmlCommentRegex = try! NSRegularExpression(pattern: "(?is)<!--.*?-->", options: [])
+    private static let brTagRegex = try! NSRegularExpression(pattern: "(?i)<br\\s*/?>", options: [])
+    private static let blockEndTagRegex = try! NSRegularExpression(pattern: "(?i)</(p|div|li|tr|h[1-6])>", options: [])
+    private static let anyTagRegex = try! NSRegularExpression(pattern: "<[^>]+>", options: [])
+
     static func stripHTMLTags(_ html: String) -> String {
-        var text = html
-            .replacingOccurrences(of: "(?is)<style[^>]*>.*?</style>", with: " ", options: .regularExpression)
-            .replacingOccurrences(of: "(?is)<script[^>]*>.*?</script>", with: " ", options: .regularExpression)
-            .replacingOccurrences(of: "(?is)<!--.*?-->", with: " ", options: .regularExpression)
-            .replacingOccurrences(of: "(?i)<br\\s*/?>", with: "\n", options: .regularExpression)
-            .replacingOccurrences(of: "(?i)</(p|div|li|tr|h[1-6])>", with: "\n", options: .regularExpression)
-            .replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
-        text = decodeHTMLEntities(text)
+        guard !html.isEmpty else { return "" }
+        let mutable = NSMutableString(string: html)
+        styleTagRegex.replaceMatches(in: mutable, options: [], range: NSRange(location: 0, length: mutable.length), withTemplate: " ")
+        scriptTagRegex.replaceMatches(in: mutable, options: [], range: NSRange(location: 0, length: mutable.length), withTemplate: " ")
+        htmlCommentRegex.replaceMatches(in: mutable, options: [], range: NSRange(location: 0, length: mutable.length), withTemplate: " ")
+        brTagRegex.replaceMatches(in: mutable, options: [], range: NSRange(location: 0, length: mutable.length), withTemplate: "\n")
+        blockEndTagRegex.replaceMatches(in: mutable, options: [], range: NSRange(location: 0, length: mutable.length), withTemplate: "\n")
+        anyTagRegex.replaceMatches(in: mutable, options: [], range: NSRange(location: 0, length: mutable.length), withTemplate: "")
+        let text = decodeHTMLEntities(mutable as String)
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 

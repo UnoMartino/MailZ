@@ -37,6 +37,7 @@ nonisolated final class TicketRepository: Sendable {
         slaBreachedOnly: Bool = false,
         defaultSLAMinutes: Int = 180,
         searchQuery: String = "",
+        filterSpec: ConversationFilterSpec? = nil,
         limit: Int = 100,
         offset: Int = 0
     ) async throws -> [TicketListItem] {
@@ -96,10 +97,26 @@ nonisolated final class TicketRepository: Sendable {
                 }
             }
 
+            if let filterSpec, let filterPred = MailRepository.sqlFilterPredicate(for: filterSpec, threadAlias: "t") {
+                conditions.append(filterPred.sql)
+                arguments.append(contentsOf: filterPred.arguments)
+            }
+
             if !conditions.isEmpty {
                 sql += " WHERE " + conditions.joined(separator: " AND ")
             }
-            sql += " ORDER BY tk.updatedAt DESC"
+            let orderClause: String
+            if let filterSpec {
+                orderClause = MailRepository.sqlOrderClause(
+                    sortField: filterSpec.sortField,
+                    ascending: filterSpec.sortAscending,
+                    threadAlias: "t",
+                    ticketAlias: "tk"
+                )
+            } else {
+                orderClause = "tk.updatedAt DESC"
+            }
+            sql += " ORDER BY \(orderClause)"
 
             if !slaBreachedOnly {
                 sql += " LIMIT ? OFFSET ?"
@@ -308,6 +325,116 @@ nonisolated final class TicketRepository: Sendable {
     func deleteNote(id: UUID) async throws {
         try await dbManager.write { db in
             _ = try TicketNote.deleteOne(db, key: id)
+        }
+    }
+
+    // MARK: - Linked Threads
+
+    func fetchLinkedThreads(ticketId: UUID) async throws -> [TicketLinkedThreadSummary] {
+        try await dbManager.read { db in
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT
+                        l.*,
+                        t.accountId AS t_accountId,
+                        t.normalizedSubject AS t_normalizedSubject,
+                        t.displaySubject AS t_displaySubject,
+                        t.lastMessageAt AS t_lastMessageAt,
+                        t.snippet AS t_snippet,
+                        t.messageCount AS t_messageCount,
+                        t.unreadCount AS t_unreadCount,
+                        t.hasAttachments AS t_hasAttachments,
+                        t.participantSummary AS t_participantSummary,
+                        t.suppressAutoTicket AS t_suppressAutoTicket,
+                        a.displayName AS accountDisplayName
+                    FROM ticket_linked_threads l
+                    JOIN threads t ON t.id = l.threadId
+                    JOIN accounts a ON a.id = t.accountId
+                    WHERE l.ticketId = ?
+                    ORDER BY l.createdAt ASC
+                    """,
+                arguments: [ticketId]
+            )
+            return rows.map { row in
+                let link = TicketLinkedThread(
+                    id: row["id"],
+                    ticketId: row["ticketId"],
+                    threadId: row["threadId"],
+                    label: row["label"],
+                    createdAt: row["createdAt"]
+                )
+                let thread = EmailThread(
+                    id: row["threadId"],
+                    accountId: row["t_accountId"],
+                    normalizedSubject: row["t_normalizedSubject"],
+                    displaySubject: row["t_displaySubject"],
+                    lastMessageAt: row["t_lastMessageAt"],
+                    snippet: row["t_snippet"],
+                    messageCount: row["t_messageCount"],
+                    unreadCount: row["t_unreadCount"],
+                    hasAttachments: (row["t_hasAttachments"] as Int) != 0,
+                    participantSummary: row["t_participantSummary"],
+                    suppressAutoTicket: (row["t_suppressAutoTicket"] as Int) != 0
+                )
+                let accName: String = row["accountDisplayName"]
+                return TicketLinkedThreadSummary(link: link, thread: thread, accountDisplayName: accName)
+            }
+        }
+    }
+
+    func fetchTicketsLinkedTo(threadId: UUID) async throws -> [(ticket: Ticket, linkLabel: String)] {
+        try await dbManager.read { db in
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT tk.*, l.label AS linkLabel
+                    FROM ticket_linked_threads l
+                    JOIN tickets tk ON tk.id = l.ticketId
+                    WHERE l.threadId = ?
+                    ORDER BY l.createdAt ASC
+                    """,
+                arguments: [threadId]
+            )
+            return try rows.map { row in
+                let ticket = try Ticket(row: row)
+                let label: String = row["linkLabel"]
+                return (ticket: ticket, linkLabel: label)
+            }
+        }
+    }
+
+    func linkThread(ticketId: UUID, threadId: UUID, label: String) async throws -> TicketLinkedThread {
+        let trimmedLabel = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        let finalLabel = trimmedLabel.isEmpty ? "Linked" : trimmedLabel
+        return try await dbManager.write { db in
+            if var existing = try TicketLinkedThread
+                .filter(Column("ticketId") == ticketId && Column("threadId") == threadId)
+                .fetchOne(db) {
+                existing.label = finalLabel
+                try existing.save(db)
+                return existing
+            }
+            let created = TicketLinkedThread(ticketId: ticketId, threadId: threadId, label: finalLabel)
+            try created.insert(db)
+            return created
+        }
+    }
+
+    func updateLinkedThreadLabel(linkId: UUID, label: String) async throws {
+        let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        try await dbManager.write { db in
+            if var existing = try TicketLinkedThread.fetchOne(db, key: linkId) {
+                existing.label = trimmed
+                try existing.save(db)
+            }
+        }
+    }
+
+    func unlinkThread(linkId: UUID) async throws {
+        try await dbManager.write { db in
+            _ = try TicketLinkedThread.deleteOne(db, key: linkId)
         }
     }
 }

@@ -23,6 +23,9 @@ struct ConversationListView: View {
     @State private var selectedThreadIds: Set<UUID> = []
     @State private var selectedTicketIds: Set<UUID> = []
     @State private var isSelectionMode: Bool = false
+    @State private var activeFilterSpec = ConversationFilterSpec()
+    @State private var activeSavedFilter: SavedFilter? = nil
+    @State private var showFilterSheet: Bool = false
     private let pageSize: Int = 100
 
     private struct LoadTrigger: Equatable {
@@ -30,6 +33,18 @@ struct ConversationListView: View {
         let searchQuery: String
         let refreshToken: UUID
         let defaultSLAMinutes: Int
+        let filterSpec: ConversationFilterSpec
+    }
+
+    private var hasActiveFilterOrSort: Bool {
+        activeFilterSpec.hasActiveConditions || !activeFilterSpec.isDefaultSort
+    }
+
+    private var effectiveFilterSpecForQuery: ConversationFilterSpec? {
+        if case .savedFilter = selection {
+            return activeFilterSpec
+        }
+        return hasActiveFilterOrSort ? activeFilterSpec : nil
     }
 
     private var activeSelectionCount: Int {
@@ -75,14 +90,31 @@ struct ConversationListView: View {
             isSelectionMode = false
             selectedThreadIds.removeAll()
             selectedTicketIds.removeAll()
+            activeSavedFilter = nil
+            activeFilterSpec = ConversationFilterSpec()
         }
         .task(id: LoadTrigger(
             selection: selection,
             searchQuery: searchQuery,
             refreshToken: env.listRefreshToken,
-            defaultSLAMinutes: env.settingsStore.data.defaultSLAMinutes
+            defaultSLAMinutes: env.settingsStore.data.defaultSLAMinutes,
+            filterSpec: activeFilterSpec
         )) {
             await loadList()
+        }
+        .sheet(isPresented: $showFilterSheet) {
+            FilterBuilderSheet(
+                initialSpec: activeFilterSpec,
+                editingSavedFilter: activeSavedFilter,
+                defaultSaveAsView: false,
+                onApply: { newSpec in
+                    activeFilterSpec = newSpec
+                },
+                onSaved: { saved in
+                    activeSavedFilter = saved
+                    activeFilterSpec = saved.filterSpec
+                }
+            )
         }
     }
 
@@ -254,13 +286,116 @@ struct ConversationListView: View {
 
                 Spacer()
 
+                sortToolbarControl
+
+                filterToolbarControl
+
                 markAllReadToolbarControl
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(.bar)
+
+            if hasActiveFilterOrSort {
+                Divider()
+                HStack(spacing: 8) {
+                    Image(systemName: "line.3.horizontal.decrease")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    if let sf = activeSavedFilter {
+                        Text(sf.name)
+                            .font(.caption.weight(.semibold))
+                            .lineLimit(1)
+                    }
+                    if activeFilterSpec.hasActiveConditions {
+                        let opText = activeFilterSpec.matchMode == .all ? "AND" : "OR"
+                        Text("\(activeFilterSpec.conditions.count) filter\(activeFilterSpec.conditions.count == 1 ? "" : "s") (\(opText))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    if !activeFilterSpec.isDefaultSort {
+                        Text("\(activeFilterSpec.sortField.displayTitle) \(activeFilterSpec.sortAscending ? "Asc" : "Desc")")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Edit") {
+                        showFilterSheet = true
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    Button("Clear") {
+                        activeFilterSpec = ConversationFilterSpec()
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 4)
+                .background(.bar.opacity(0.6))
+            }
+
             Divider()
         }
+    }
+
+    private var sortToolbarControl: some View {
+        Menu {
+            ForEach(ConversationSortField.allCases) { field in
+                Button {
+                    if activeFilterSpec.sortField == field {
+                        activeFilterSpec.sortAscending.toggle()
+                    } else {
+                        activeFilterSpec.sortField = field
+                        activeFilterSpec.sortAscending = false
+                    }
+                } label: {
+                    HStack {
+                        Text(field.displayTitle)
+                        if activeFilterSpec.sortField == field {
+                            Spacer()
+                            Image(systemName: activeFilterSpec.sortAscending ? "arrow.up" : "arrow.down")
+                        }
+                    }
+                }
+            }
+            Divider()
+            Button {
+                activeFilterSpec.sortAscending.toggle()
+            } label: {
+                Label(
+                    activeFilterSpec.sortAscending ? "Ascending" : "Descending",
+                    systemImage: activeFilterSpec.sortAscending ? "arrow.up" : "arrow.down"
+                )
+            }
+        } label: {
+            Label(
+                activeFilterSpec.isDefaultSort ? "Sort" : activeFilterSpec.sortField.displayTitle,
+                systemImage: "arrow.up.arrow.down"
+            )
+            .font(.caption.weight(.medium))
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help("Sort conversations")
+    }
+
+    private var filterToolbarControl: some View {
+        Button {
+            showFilterSheet = true
+        } label: {
+            let count = activeFilterSpec.conditions.count
+            Label(
+                count > 0 ? "Filter (\(count))" : "Filter",
+                systemImage: count > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle"
+            )
+            .font(.caption.weight(.medium))
+            .foregroundStyle(count > 0 ? Color.accentColor : Color.primary)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .help("Filter & save view")
     }
 
     @ViewBuilder
@@ -548,7 +683,8 @@ struct ConversationListView: View {
         let labelIds = item.labels.map(\.id.uuidString).joined(separator: ",")
         let ticketId = item.ticket?.id.uuidString ?? "-"
         let ticketStatus = item.ticket?.status.rawValue ?? "-"
-        return "\(item.thread.id.uuidString)|\(labelIds)|\(ticketId)|\(ticketStatus)|\(item.isFlagged)|\(item.thread.unreadCount)"
+        let linkedSig = item.linkedTickets.map { "\($0.ticket.id.uuidString):\($0.label)" }.joined(separator: ",")
+        return "\(item.thread.id.uuidString)|\(labelIds)|\(ticketId)|\(ticketStatus)|\(linkedSig)|\(item.isFlagged)|\(item.thread.unreadCount)"
     }
 
     private func ticketRowRenderSignature(for item: TicketListItem) -> String {
@@ -597,7 +733,7 @@ struct ConversationListView: View {
                     isChecked: selectedThreadIds.contains(item.thread.id),
                     onToggleCheck: { toggleThreadSelection(item.thread.id) },
                     onOpenTicket: { ticket in
-                        env.jumpToTicket(ticketId: ticket.id, threadId: item.thread.id)
+                        env.jumpToTicket(ticketId: ticket.id, threadId: ticket.threadId)
                     }
                 )
                 .id(rowRenderSignature(for: item))
@@ -1044,7 +1180,8 @@ struct ConversationListView: View {
     private func loadList() async {
         let activeSelection = selection ?? .unifiedInbox
         let defaultSLA = env.settingsStore.data.defaultSLAMinutes
-        let filterKey = "\(String(describing: activeSelection))-\(searchQuery)"
+        var specToRun = effectiveFilterSpecForQuery
+        let filterKey = "\(String(describing: activeSelection))-\(searchQuery)-\(String(describing: activeFilterSpec))"
         let filterChanged = (filterKey != lastFilterKey)
         lastFilterKey = filterKey
 
@@ -1073,6 +1210,7 @@ struct ConversationListView: View {
             let fetched = (try? await env.mailRepository.fetchThreadListItems(
                 unifiedInboxOnly: true,
                 searchQuery: searchQuery,
+                filterSpec: specToRun,
                 limit: limit + 1,
                 offset: 0
             )) ?? []
@@ -1090,6 +1228,7 @@ struct ConversationListView: View {
                 let fetched = (try? await env.mailRepository.fetchThreadListItems(
                     folderId: folderId,
                     searchQuery: searchQuery,
+                    filterSpec: specToRun,
                     limit: limit + 1,
                     offset: 0
                 )) ?? []
@@ -1105,6 +1244,7 @@ struct ConversationListView: View {
             let fetched = (try? await env.mailRepository.fetchThreadListItems(
                 flaggedOnly: true,
                 searchQuery: searchQuery,
+                filterSpec: specToRun,
                 limit: limit + 1,
                 offset: 0
             )) ?? []
@@ -1144,6 +1284,7 @@ struct ConversationListView: View {
             let fetched = (try? await env.mailRepository.fetchThreadListItems(
                 folderId: folderId,
                 searchQuery: searchQuery,
+                filterSpec: specToRun,
                 limit: limit + 1,
                 offset: 0
             )) ?? []
@@ -1159,6 +1300,28 @@ struct ConversationListView: View {
             let fetched = (try? await env.mailRepository.fetchThreadListItems(
                 labelId: labelId,
                 searchQuery: searchQuery,
+                filterSpec: specToRun,
+                limit: limit + 1,
+                offset: 0
+            )) ?? []
+            newHasMore = fetched.count > limit
+            newThreads = Array(fetched.prefix(limit))
+
+        case .savedFilter(let filterId):
+            let sf = try? await env.savedFilterRepository.fetch(id: filterId)
+            if activeSavedFilter?.id != sf?.id || (sf != nil && activeSavedFilter?.updatedAt != sf?.updatedAt) {
+                activeSavedFilter = sf
+                if let sf {
+                    activeFilterSpec = sf.filterSpec
+                    specToRun = sf.filterSpec
+                }
+            }
+            resolvedHeaderTitle = sf?.name ?? "Saved View"
+            let effective = specToRun ?? activeFilterSpec
+            let fetched = (try? await env.mailRepository.fetchThreadListItems(
+                excludeTrash: true,
+                searchQuery: searchQuery,
+                filterSpec: effective,
                 limit: limit + 1,
                 offset: 0
             )) ?? []
@@ -1170,6 +1333,7 @@ struct ConversationListView: View {
             let fetched = (try? await env.ticketRepository.fetchTicketListItems(
                 defaultSLAMinutes: defaultSLA,
                 searchQuery: searchQuery,
+                filterSpec: specToRun,
                 limit: limit + 1,
                 offset: 0
             )) ?? []
@@ -1182,6 +1346,7 @@ struct ConversationListView: View {
                 slaBreachedOnly: true,
                 defaultSLAMinutes: defaultSLA,
                 searchQuery: searchQuery,
+                filterSpec: specToRun,
                 limit: limit + 1,
                 offset: 0
             )) ?? []
@@ -1194,6 +1359,7 @@ struct ConversationListView: View {
                 statusFilter: status,
                 defaultSLAMinutes: defaultSLA,
                 searchQuery: searchQuery,
+                filterSpec: specToRun,
                 limit: limit + 1,
                 offset: 0
             )) ?? []
@@ -1206,6 +1372,7 @@ struct ConversationListView: View {
                 urgentOrHighOnly: true,
                 defaultSLAMinutes: defaultSLA,
                 searchQuery: searchQuery,
+                filterSpec: specToRun,
                 limit: limit + 1,
                 offset: 0
             )) ?? []
@@ -1279,24 +1446,27 @@ struct ConversationListView: View {
         case .contacts:
             hasMoreItems = false
 
-        case .unifiedInbox, .accountInbox, .flagged, .folder, .label:
+        case .unifiedInbox, .accountInbox, .flagged, .folder, .label, .savedFilter:
             let offset = threadItems.count
+            let spec = effectiveFilterSpecForQuery
             let fetched: [ThreadListItem]
             switch activeSelection {
             case .unifiedInbox:
-                fetched = (try? await env.mailRepository.fetchThreadListItems(unifiedInboxOnly: true, searchQuery: searchQuery, limit: pageSize + 1, offset: offset)) ?? []
+                fetched = (try? await env.mailRepository.fetchThreadListItems(unifiedInboxOnly: true, searchQuery: searchQuery, filterSpec: spec, limit: pageSize + 1, offset: offset)) ?? []
             case .accountInbox:
                 if let folderId = currentFolder?.id {
-                    fetched = (try? await env.mailRepository.fetchThreadListItems(folderId: folderId, searchQuery: searchQuery, limit: pageSize + 1, offset: offset)) ?? []
+                    fetched = (try? await env.mailRepository.fetchThreadListItems(folderId: folderId, searchQuery: searchQuery, filterSpec: spec, limit: pageSize + 1, offset: offset)) ?? []
                 } else {
                     fetched = []
                 }
             case .flagged:
-                fetched = (try? await env.mailRepository.fetchThreadListItems(flaggedOnly: true, searchQuery: searchQuery, limit: pageSize + 1, offset: offset)) ?? []
+                fetched = (try? await env.mailRepository.fetchThreadListItems(flaggedOnly: true, searchQuery: searchQuery, filterSpec: spec, limit: pageSize + 1, offset: offset)) ?? []
             case .folder(let folderId):
-                fetched = (try? await env.mailRepository.fetchThreadListItems(folderId: folderId, searchQuery: searchQuery, limit: pageSize + 1, offset: offset)) ?? []
+                fetched = (try? await env.mailRepository.fetchThreadListItems(folderId: folderId, searchQuery: searchQuery, filterSpec: spec, limit: pageSize + 1, offset: offset)) ?? []
             case .label(let labelId):
-                fetched = (try? await env.mailRepository.fetchThreadListItems(labelId: labelId, searchQuery: searchQuery, limit: pageSize + 1, offset: offset)) ?? []
+                fetched = (try? await env.mailRepository.fetchThreadListItems(labelId: labelId, searchQuery: searchQuery, filterSpec: spec, limit: pageSize + 1, offset: offset)) ?? []
+            case .savedFilter:
+                fetched = (try? await env.mailRepository.fetchThreadListItems(excludeTrash: true, searchQuery: searchQuery, filterSpec: spec, limit: pageSize + 1, offset: offset)) ?? []
             default:
                 fetched = []
             }
@@ -1306,16 +1476,17 @@ struct ConversationListView: View {
 
         case .allTickets, .slaBreached, .ticketStatus, .urgentTickets:
             let offset = ticketItems.count
+            let spec = effectiveFilterSpecForQuery
             let fetched: [TicketListItem]
             switch activeSelection {
             case .allTickets:
-                fetched = (try? await env.ticketRepository.fetchTicketListItems(defaultSLAMinutes: defaultSLA, searchQuery: searchQuery, limit: pageSize + 1, offset: offset)) ?? []
+                fetched = (try? await env.ticketRepository.fetchTicketListItems(defaultSLAMinutes: defaultSLA, searchQuery: searchQuery, filterSpec: spec, limit: pageSize + 1, offset: offset)) ?? []
             case .slaBreached:
-                fetched = (try? await env.ticketRepository.fetchTicketListItems(slaBreachedOnly: true, defaultSLAMinutes: defaultSLA, searchQuery: searchQuery, limit: pageSize + 1, offset: offset)) ?? []
+                fetched = (try? await env.ticketRepository.fetchTicketListItems(slaBreachedOnly: true, defaultSLAMinutes: defaultSLA, searchQuery: searchQuery, filterSpec: spec, limit: pageSize + 1, offset: offset)) ?? []
             case .ticketStatus(let status):
-                fetched = (try? await env.ticketRepository.fetchTicketListItems(statusFilter: status, defaultSLAMinutes: defaultSLA, searchQuery: searchQuery, limit: pageSize + 1, offset: offset)) ?? []
+                fetched = (try? await env.ticketRepository.fetchTicketListItems(statusFilter: status, defaultSLAMinutes: defaultSLA, searchQuery: searchQuery, filterSpec: spec, limit: pageSize + 1, offset: offset)) ?? []
             case .urgentTickets:
-                fetched = (try? await env.ticketRepository.fetchTicketListItems(urgentOrHighOnly: true, defaultSLAMinutes: defaultSLA, searchQuery: searchQuery, limit: pageSize + 1, offset: offset)) ?? []
+                fetched = (try? await env.ticketRepository.fetchTicketListItems(urgentOrHighOnly: true, defaultSLAMinutes: defaultSLA, searchQuery: searchQuery, filterSpec: spec, limit: pageSize + 1, offset: offset)) ?? []
             default:
                 fetched = []
             }
@@ -1396,7 +1567,7 @@ private struct MailThreadRow: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
 
-                if item.ticket != nil || !item.labels.isEmpty {
+                if item.ticket != nil || !item.linkedTickets.isEmpty || !item.labels.isEmpty {
                     HStack(spacing: 6) {
                         if let ticket = item.ticket {
                             Button {
@@ -1406,6 +1577,33 @@ private struct MailThreadRow: View {
                             }
                             .buttonStyle(.plain)
                             .help("Open in Helpdesk view")
+                        }
+                        ForEach(item.linkedTickets.prefix(2)) { ref in
+                            Button {
+                                onOpenTicket(ref.ticket)
+                            } label: {
+                                HStack(spacing: 3) {
+                                    Image(systemName: "link")
+                                        .font(.caption2)
+                                    Text("Linked: \(ref.ticket.displayCode) (\(ref.label))")
+                                        .font(.caption2.weight(.semibold))
+                                        .lineLimit(1)
+                                }
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color.indigo.opacity(0.14), in: Capsule())
+                                .foregroundStyle(Color.indigo)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Linked to ticket \(ref.ticket.displayCode) (\(ref.label)) - click to open")
+                        }
+                        if item.linkedTickets.count > 2 {
+                            Text("+\(item.linkedTickets.count - 2)")
+                                .font(.caption2.monospacedDigit())
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(Color.indigo.opacity(0.10), in: Capsule())
+                                .foregroundStyle(Color.indigo)
                         }
                         ForEach(item.labels.prefix(3)) { lbl in
                             MailLabelPill(label: lbl)

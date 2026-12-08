@@ -54,6 +54,12 @@ struct AppCommands: Commands {
             .keyboardShortcut("f", modifiers: [.command, .shift])
             .disabled(env.selectedThreadId == nil)
 
+            Button("Forward with Attachments") {
+                openComposerForSelection(mode: .forward, includeAttachments: true)
+            }
+            .keyboardShortcut("f", modifiers: [.command, .option])
+            .disabled(env.selectedThreadId == nil)
+
             Divider()
 
             Button("Open Thread in New Window") {
@@ -105,7 +111,7 @@ struct AppCommands: Commands {
         }
     }
 
-    private func openComposerForSelection(mode: ComposerMode) {
+    private func openComposerForSelection(mode: ComposerMode, includeAttachments: Bool = false) {
         guard let threadId = env.selectedThreadId else { return }
         Task { @MainActor in
             guard let thread = try? await env.mailRepository.fetchThread(id: threadId) else { return }
@@ -118,7 +124,8 @@ struct AppCommands: Commands {
                 accountId: thread.accountId,
                 threadId: thread.id,
                 referenceMessageId: newest?.id,
-                ticketId: ticket?.id
+                ticketId: ticket?.id,
+                includeAttachments: includeAttachments
             ))
         }
     }

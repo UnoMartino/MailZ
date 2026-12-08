@@ -1,4 +1,5 @@
 import AppKit
+import QuickLook
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -31,6 +32,9 @@ struct ComposerWindowView: View {
     @State private var rebuildHistory: Bool = false
 
     @State private var attachments: [OutgoingAttachmentPayload] = []
+    @State private var quickLookURL: URL?
+    @State private var quickLookURLs: [URL] = []
+    @State private var previewTempDirectory: URL?
     @State private var showTemplatePopover: Bool = false
     @State private var templateSearchText: String = ""
     @State private var showLinkSheet: Bool = false
@@ -75,6 +79,10 @@ struct ComposerWindowView: View {
         }
         .sheet(isPresented: $showLinkSheet) {
             linkPromptSheet
+        }
+        .quickLookPreview($quickLookURL, in: quickLookURLs)
+        .onDisappear {
+            cleanupPreviewTempFiles()
         }
         .alert("Send Error", isPresented: Binding(
             get: { sendErrorMessage != nil },
@@ -663,14 +671,44 @@ struct ComposerWindowView: View {
             HStack(spacing: 8) {
                 ForEach(Array(attachments.enumerated()), id: \.offset) { index, att in
                     HStack(spacing: 6) {
-                        Image(systemName: "doc.fill")
-                            .foregroundStyle(Color.accentColor)
-                        Text(att.filename)
-                            .font(.caption)
-                            .lineLimit(1)
-                        Text(ByteCountFormatter.string(fromByteCount: Int64(att.data.count), countStyle: .file))
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                        Button {
+                            previewAttachment(at: index)
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "doc.fill")
+                                    .foregroundStyle(Color.accentColor)
+                                Text(att.filename)
+                                    .font(.caption)
+                                    .lineLimit(1)
+                                Text(ByteCountFormatter.string(fromByteCount: Int64(att.data.count), countStyle: .file))
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help("Quick Look (Read-Only)")
+
+                        Button {
+                            previewAttachment(at: index)
+                        } label: {
+                            Image(systemName: "eye")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Quick Look (Read-Only)")
+
+                        Button {
+                            openAttachmentReadOnly(at: index)
+                        } label: {
+                            Image(systemName: "arrow.up.forward.app")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Open Read-Only")
+
                         Button {
                             attachments.remove(at: index)
                         } label: {
@@ -679,14 +717,111 @@ struct ComposerWindowView: View {
                                 .foregroundStyle(.secondary)
                         }
                         .buttonStyle(.plain)
+                        .help("Remove Attachment")
                     }
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
                     .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                    .contextMenu {
+                        Button {
+                            previewAttachment(at: index)
+                        } label: {
+                            Label("Quick Look (Read-Only)", systemImage: "eye")
+                        }
+                        Button {
+                            openAttachmentReadOnly(at: index)
+                        } label: {
+                            Label("Open Read-Only", systemImage: "arrow.up.forward.app")
+                        }
+                        Divider()
+                        Button(role: .destructive) {
+                            attachments.remove(at: index)
+                        } label: {
+                            Label("Remove", systemImage: "trash")
+                        }
+                    }
                 }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
+        }
+    }
+
+    private func ensurePreviewTempDirectory() -> URL? {
+        if let dir = previewTempDirectory,
+           FileManager.default.fileExists(atPath: dir.path) {
+            return dir
+        }
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("MailZComposerPreview-\(UUID().uuidString)", isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            previewTempDirectory = dir
+            return dir
+        } catch {
+            return nil
+        }
+    }
+
+    private func sanitizePreviewFilename(_ raw: String) -> String {
+        let cleaned = raw
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: ":", with: "_")
+            .replacingOccurrences(of: "\0", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let stripped = cleaned.drop(while: { $0 == "." })
+        return stripped.isEmpty ? "attachment" : String(stripped)
+    }
+
+    private func writeReadOnlyPreviewFile(for attachment: OutgoingAttachmentPayload, index: Int) -> URL? {
+        guard let rootDir = ensurePreviewTempDirectory() else { return nil }
+        let slotDir = rootDir.appendingPathComponent("item-\(index)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: slotDir, withIntermediateDirectories: true)
+        let fileURL = slotDir.appendingPathComponent(sanitizePreviewFilename(attachment.filename))
+        if FileManager.default.fileExists(atPath: fileURL.path) {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: fileURL.path)
+            try? FileManager.default.removeItem(at: fileURL)
+        }
+        do {
+            try attachment.data.write(to: fileURL, options: .atomic)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: fileURL.path)
+            return fileURL
+        } catch {
+            return nil
+        }
+    }
+
+    private func previewAttachment(at index: Int) {
+        guard attachments.indices.contains(index) else { return }
+        var urls: [URL] = []
+        var targetURL: URL?
+        for (idx, item) in attachments.enumerated() {
+            if let url = writeReadOnlyPreviewFile(for: item, index: idx) {
+                urls.append(url)
+                if idx == index {
+                    targetURL = url
+                }
+            }
+        }
+        guard let targetURL else { return }
+        quickLookURLs = urls
+        quickLookURL = targetURL
+    }
+
+    private func openAttachmentReadOnly(at index: Int) {
+        guard attachments.indices.contains(index),
+              let url = writeReadOnlyPreviewFile(for: attachments[index], index: index) else {
+            return
+        }
+        NSWorkspace.shared.open(url)
+    }
+
+    private func cleanupPreviewTempFiles() {
+        quickLookURL = nil
+        quickLookURLs = []
+        if let dir = previewTempDirectory {
+            try? FileManager.default.removeItem(at: dir)
+            previewTempDirectory = nil
         }
     }
 
@@ -881,6 +1016,9 @@ struct ComposerWindowView: View {
                 toRecipients = []
                 ccRecipients = []
                 subject = ref.subject.lowercased().hasPrefix("fwd:") ? ref.subject : "Fwd: \(ref.subject)"
+                if context.includeAttachments {
+                    await preloadAttachmentsForForward(from: ref)
+                }
             }
         }
 
@@ -993,6 +1131,39 @@ struct ComposerWindowView: View {
             attachmentStorage: env.attachmentStorage
         )
         return "\(attribution.html)\n\(refHTML)"
+    }
+
+    private func preloadAttachmentsForForward(from ref: EmailMessage) async {
+        let fetched = (try? await env.mailRepository.fetchAttachments(messageId: ref.id)) ?? []
+        let files = fetched.filter { !Attachment.isEffectivelyInline($0, inHTML: ref.bodyHTML) }
+        guard !files.isEmpty else { return }
+
+        let targetAccount = accounts.first(where: { $0.id == ref.accountId }) ?? selectedAccount
+        let folders = (try? await env.accountRepository.fetchFolders(accountId: ref.accountId)) ?? []
+        let folder = folders.first(where: { $0.id == ref.folderId })
+
+        for att in files {
+            var resolvedRelPath = att.localRelativePath
+            if resolvedRelPath == nil || !env.attachmentStorage.fileExists(forRelativePath: resolvedRelPath ?? "") {
+                if let targetAccount, let folder,
+                   let downloaded = try? await env.syncCoordinator.downloadAttachment(
+                       att,
+                       account: targetAccount,
+                       folder: folder,
+                       message: ref
+                   ) {
+                    resolvedRelPath = downloaded.localRelativePath
+                }
+            }
+            guard let rel = resolvedRelPath else { continue }
+            let url = env.attachmentStorage.fileURL(forRelativePath: rel)
+            guard let data = try? Data(contentsOf: url), !data.isEmpty else { continue }
+            attachments.append(OutgoingAttachmentPayload(
+                filename: att.filename,
+                mimeType: att.mimeType,
+                data: data
+            ))
+        }
     }
 
     private func applyAutoCCSelfIfNeeded(for account: Account?, replacing previousEmail: String?) {

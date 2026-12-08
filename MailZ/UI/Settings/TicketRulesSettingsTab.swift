@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TicketRulesSettingsTab: View {
     @Environment(AppEnvironment.self) private var env
+    @State private var newPresetName: String = ""
 
     var body: some View {
         @Bindable var store = env.settingsStore
@@ -70,8 +71,54 @@ struct TicketRulesSettingsTab: View {
                     }
                 }
             }
+
+            Section("Linked Thread Names") {
+                if store.data.linkedThreadLabelPresets.isEmpty {
+                    Text("No preset names configured.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(store.data.linkedThreadLabelPresets.enumerated()), id: \.offset) { index, name in
+                        HStack {
+                            Text(name)
+                            Spacer()
+                            Button(role: .destructive) {
+                                store.data.linkedThreadLabelPresets.remove(at: index)
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(.caption)
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Remove preset")
+                        }
+                    }
+                }
+
+                HStack(spacing: 8) {
+                    TextField("New preset name (e.g. Service, Warranty)", text: $newPresetName)
+                        .onSubmit { addPresetName() }
+                    Button("Add") {
+                        addPresetName()
+                    }
+                    .disabled(newPresetName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+
+                Button("Reset Defaults") {
+                    store.data.linkedThreadLabelPresets = ["Vendor", "RMA", "Distributor", "Internal", "Logistics"]
+                }
+                .font(.caption)
+            }
         }
         .formStyle(.grouped)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func addPresetName() {
+        let trimmed = newPresetName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        if !env.settingsStore.data.linkedThreadLabelPresets.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) {
+            env.settingsStore.data.linkedThreadLabelPresets.append(trimmed)
+        }
+        newPresetName = ""
     }
 }

@@ -27,12 +27,12 @@ struct ThreadDetailView: View {
     @State private var manuallyExpandedMessageIds: Set<UUID> = []
     @State private var expandAllMessagesInThread: Bool = false
     @State private var loadedThreadId: UUID?
-    @State private var messageHeights: [UUID: CGFloat] = [:]
-    @State private var quoteSplitsByMessage: [UUID: QuoteSplitResult] = [:]
+    @State private var lastAppliedFingerprint: String?
     @State private var chronologicalTimeline: [DisplayThreadEntry] = []
     @State private var extractedCountBySource: [UUID: Int] = [:]
     @State private var quoteModificationsByMessage: [UUID: [QuotedHistoryModification]] = [:]
-    @State private var quotedMessageHeights: [String: CGFloat] = [:]
+    @State private var preparedMessagesById: [UUID: PreparedMessageData] = [:]
+    @State private var preparedQuotedById: [String: PreparedQuotedData] = [:]
     @State private var allowRemoteImagesForQuoted: Set<String> = []
     @State private var originalColorsForQuoted: Set<String> = []
     @State private var manuallyExpandedQuotedIds: Set<String> = []
@@ -43,29 +43,20 @@ struct ThreadDetailView: View {
     @State private var showMergeSheet: Bool = false
     @State private var showExportSheet: Bool = false
     @State private var showRemoveTicketConfirm: Bool = false
+    @State private var showLinkThreadSheet: Bool = false
 
-    private enum DisplayThreadEntry: Identifiable {
-        case real(EmailMessage)
-        case quoted(ExtractedQuotedMessage)
+    @State private var linkedThreads: [TicketLinkedThreadSummary] = []
+    @State private var parentLinkedTickets: [ParentLinkedTicketRef] = []
+    @State private var accountsById: [UUID: Account] = [:]
+    @State private var linkedMessagesByThreadId: [UUID: [EmailMessage]] = [:]
+    @State private var linkedTimelinesByThreadId: [UUID: [DisplayThreadEntry]] = [:]
+    @State private var messageThreadIdMap: [UUID: UUID] = [:]
+    @State private var activeThreadTab: ThreadDetailTab = .allCombined
 
-        var id: String {
-            switch self {
-            case .real(let msg): return "real-\(msg.id.uuidString)"
-            case .quoted(let q): return q.id
-            }
-        }
-
-        var sortDate: Date {
-            switch self {
-            case .real(let msg): return msg.date
-            case .quoted(let q): return q.sortDate
-            }
-        }
-
-        var isQuoted: Bool {
-            if case .quoted = self { return true }
-            return false
-        }
+    private enum ThreadDetailTab: Hashable {
+        case allCombined
+        case main
+        case linked(UUID)
     }
 
     private static let messageDateFormatter: DateFormatter = {
@@ -80,10 +71,40 @@ struct ThreadDetailView: View {
         return df
     }()
 
-    private var displayedEntries: [DisplayThreadEntry] {
-        let source = chronologicalTimeline.isEmpty
+    private var mainChronologicalTimeline: [DisplayThreadEntry] {
+        chronologicalTimeline.isEmpty
             ? chronologicalMessages.map { DisplayThreadEntry.real($0) }
             : chronologicalTimeline
+    }
+
+    private var activeChronologicalTimeline: [DisplayThreadEntry] {
+        if linkedThreads.isEmpty {
+            return mainChronologicalTimeline
+        }
+        switch activeThreadTab {
+        case .main:
+            return mainChronologicalTimeline
+        case .linked(let lid):
+            return linkedTimelinesByThreadId[lid] ?? []
+        case .allCombined:
+            var combined = mainChronologicalTimeline
+            for linked in linkedThreads {
+                if let entries = linkedTimelinesByThreadId[linked.thread.id] {
+                    combined.append(contentsOf: entries)
+                }
+            }
+            combined.sort { lhs, rhs in
+                if lhs.sortDate != rhs.sortDate {
+                    return lhs.sortDate < rhs.sortDate
+                }
+                return lhs.isQuoted && !rhs.isQuoted
+            }
+            return combined
+        }
+    }
+
+    private var displayedEntries: [DisplayThreadEntry] {
+        let source = activeChronologicalTimeline
         return env.settingsStore.data.threadSortNewestFirst
             ? Array(source.reversed())
             : source
@@ -93,8 +114,37 @@ struct ThreadDetailView: View {
         chronologicalMessages.max(by: { $0.date < $1.date })
     }
 
+    private var activeReplyThread: EmailThread? {
+        if case .linked(let lid) = activeThreadTab,
+           let matched = linkedThreads.first(where: { $0.thread.id == lid }) {
+            return matched.thread
+        }
+        return thread
+    }
+
+    private var activeReplyAccount: Account? {
+        if let t = activeReplyThread {
+            return accountsById[t.accountId] ?? account
+        }
+        return account
+    }
+
+    private var activeReplyLatestMessage: EmailMessage? {
+        if case .linked(let lid) = activeThreadTab {
+            return linkedMessagesByThreadId[lid]?.max(by: { $0.date < $1.date })
+        }
+        return latestMessage
+    }
+
+    private var activeReplyTicket: Ticket? {
+        if case .linked = activeThreadTab {
+            return nil
+        }
+        return ticket
+    }
+
     private var totalTimelineCount: Int {
-        max(chronologicalTimeline.count, chronologicalMessages.count)
+        activeChronologicalTimeline.count
     }
 
     private var isLongThread: Bool {
@@ -102,10 +152,31 @@ struct ThreadDetailView: View {
     }
 
     private var recentFiveEntryIds: Set<String> {
-        let source = chronologicalTimeline.isEmpty
-            ? chronologicalMessages.map { DisplayThreadEntry.real($0) }
-            : chronologicalTimeline
-        return Set(source.suffix(5).map(\.id))
+        Set(activeChronologicalTimeline.suffix(5).map(\.id))
+    }
+
+    private func originBadgeInfo(forThreadId targetThreadId: UUID) -> (text: String, isLinked: Bool)? {
+        guard !linkedThreads.isEmpty, activeThreadTab == .allCombined else { return nil }
+        if targetThreadId == thread?.id {
+            return ("Main", false)
+        }
+        if let entry = linkedThreads.first(where: { $0.thread.id == targetThreadId }) {
+            return (entry.link.label, true)
+        }
+        return nil
+    }
+
+    @ViewBuilder
+    private func originBadgePill(_ info: (text: String, isLinked: Bool)) -> some View {
+        Text(info.text)
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
+            .background(
+                (info.isLinked ? Color.indigo : Color.secondary).opacity(0.14),
+                in: Capsule()
+            )
+            .foregroundStyle(info.isLinked ? Color.indigo : Color.secondary)
     }
 
     private func isEntryExpanded(_ entry: DisplayThreadEntry) -> Bool {
@@ -151,14 +222,21 @@ struct ThreadDetailView: View {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         threadHeader(thread)
 
+                        if ticket != nil && !linkedThreads.isEmpty {
+                            linkedThreadsTabBar
+                        }
+
                         if env.settingsStore.data.threadSortNewestFirst,
-                           let account, let latestMessage {
+                           let replyAccount = activeReplyAccount,
+                           let replyThread = activeReplyThread,
+                           let replyLatest = activeReplyLatestMessage {
                             QuickReplyBarView(
-                                account: account,
-                                thread: thread,
-                                latestMessage: latestMessage,
-                                ticket: ticket
+                                account: replyAccount,
+                                thread: replyThread,
+                                latestMessage: replyLatest,
+                                ticket: activeReplyTicket
                             )
+                            .id("quickreply-top-\(replyThread.id.uuidString)-\(replyLatest.id.uuidString)")
                         }
 
                         ForEach(displayedEntries) { entry in
@@ -179,13 +257,16 @@ struct ThreadDetailView: View {
                         }
 
                         if !env.settingsStore.data.threadSortNewestFirst,
-                           let account, let latestMessage {
+                           let replyAccount = activeReplyAccount,
+                           let replyThread = activeReplyThread,
+                           let replyLatest = activeReplyLatestMessage {
                             QuickReplyBarView(
-                                account: account,
-                                thread: thread,
-                                latestMessage: latestMessage,
-                                ticket: ticket
+                                account: replyAccount,
+                                thread: replyThread,
+                                latestMessage: replyLatest,
+                                ticket: activeReplyTicket
                             )
+                            .id("quickreply-bottom-\(replyThread.id.uuidString)-\(replyLatest.id.uuidString)")
                         }
                     }
                     .padding(18)
@@ -215,6 +296,20 @@ struct ThreadDetailView: View {
                     messages: chronologicalMessages,
                     attachmentsByMessage: attachmentsByMessage
                 )
+                .environment(env)
+            }
+        }
+        .sheet(isPresented: $showLinkThreadSheet) {
+            if let ticket {
+                LinkThreadToTicketSheet(
+                    ticket: ticket,
+                    existingLinkedThreadIds: Set(linkedThreads.map(\.link.threadId))
+                ) { _ in
+                    Task {
+                        await loadThread()
+                        env.triggerRefresh([.list, .thread, .inspector])
+                    }
+                }
                 .environment(env)
             }
         }
@@ -277,6 +372,26 @@ struct ThreadDetailView: View {
                                     await loadThread()
                                     env.triggerRefresh()
                                 }
+                            }
+                        }
+                        if ticket == nil && !parentLinkedTickets.isEmpty {
+                            ForEach(parentLinkedTickets) { parent in
+                                Button {
+                                    env.jumpToTicket(ticketId: parent.ticket.id, threadId: parent.ticket.threadId)
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "link")
+                                            .font(.caption2)
+                                        Text("Linked to \(parent.ticket.displayCode) (\(parent.linkLabel))")
+                                            .font(.caption.weight(.medium))
+                                    }
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(Color.indigo.opacity(0.14), in: Capsule())
+                                    .foregroundStyle(Color.indigo)
+                                }
+                                .buttonStyle(.plain)
+                                .help("Open ticket \(parent.ticket.displayCode)")
                             }
                         }
                     }
@@ -347,6 +462,13 @@ struct ThreadDetailView: View {
                         } label: {
                             Label("Merge with Thread...", systemImage: "arrow.triangle.merge")
                         }
+                        if ticket != nil {
+                            Button {
+                                showLinkThreadSheet = true
+                            } label: {
+                                Label("Link Thread...", systemImage: "link.badge.plus")
+                            }
+                        }
                         Button {
                             showExportSheet = true
                         } label: {
@@ -369,15 +491,17 @@ struct ThreadDetailView: View {
             }
 
             HStack(spacing: 8) {
-                if let latestMessage {
-                    if let ticket {
+                if let replyThread = activeReplyThread,
+                   let replyLatest = activeReplyLatestMessage {
+                    let replyTicket = activeReplyTicket
+                    if let replyTicket {
                         Button {
                             openWindow(id: "composer", value: ComposerDraftContext(
                                 mode: .ticketReply,
-                                accountId: thread.accountId,
-                                threadId: thread.id,
-                                referenceMessageId: latestMessage.id,
-                                ticketId: ticket.id
+                                accountId: replyThread.accountId,
+                                threadId: replyThread.id,
+                                referenceMessageId: replyLatest.id,
+                                ticketId: replyTicket.id
                             ))
                         } label: {
                             Label("action.reply_all", systemImage: "arrowshape.turn.up.left.2.fill")
@@ -387,9 +511,9 @@ struct ThreadDetailView: View {
                         Button {
                             openWindow(id: "composer", value: ComposerDraftContext(
                                 mode: .reply,
-                                accountId: thread.accountId,
-                                threadId: thread.id,
-                                referenceMessageId: latestMessage.id
+                                accountId: replyThread.accountId,
+                                threadId: replyThread.id,
+                                referenceMessageId: replyLatest.id
                             ))
                         } label: {
                             Label("action.reply", systemImage: "arrowshape.turn.up.left")
@@ -399,9 +523,9 @@ struct ThreadDetailView: View {
                         Button {
                             openWindow(id: "composer", value: ComposerDraftContext(
                                 mode: .replyAll,
-                                accountId: thread.accountId,
-                                threadId: thread.id,
-                                referenceMessageId: latestMessage.id
+                                accountId: replyThread.accountId,
+                                threadId: replyThread.id,
+                                referenceMessageId: replyLatest.id
                             ))
                         } label: {
                             Label("action.reply_all", systemImage: "arrowshape.turn.up.left.2")
@@ -411,14 +535,31 @@ struct ThreadDetailView: View {
                     Button {
                         openWindow(id: "composer", value: ComposerDraftContext(
                             mode: .forward,
-                            accountId: thread.accountId,
-                            threadId: thread.id,
-                            referenceMessageId: latestMessage.id,
-                            ticketId: ticket?.id
+                            accountId: replyThread.accountId,
+                            threadId: replyThread.id,
+                            referenceMessageId: replyLatest.id,
+                            ticketId: replyTicket?.id
                         ))
                     } label: {
                         Label("action.forward", systemImage: "arrowshape.turn.up.right")
                     }
+
+                    let latestHasFileAttachments = (attachmentsByMessage[replyLatest.id] ?? []).contains {
+                        !Attachment.isEffectivelyInline($0, inHTML: replyLatest.bodyHTML)
+                    }
+                    Button {
+                        openWindow(id: "composer", value: ComposerDraftContext(
+                            mode: .forward,
+                            accountId: replyThread.accountId,
+                            threadId: replyThread.id,
+                            referenceMessageId: replyLatest.id,
+                            ticketId: replyTicket?.id,
+                            includeAttachments: true
+                        ))
+                    } label: {
+                        Label("Forward with Attachments", systemImage: "paperclip")
+                    }
+                    .disabled(!latestHasFileAttachments)
                 }
 
                 Spacer()
@@ -453,9 +594,90 @@ struct ThreadDetailView: View {
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
     }
 
+    private var linkedThreadsTabBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                let totalMessagesCount = chronologicalMessages.count + linkedMessagesByThreadId.values.reduce(0) { $0 + $1.count }
+                tabButton(
+                    title: "All (Combined)",
+                    count: totalMessagesCount,
+                    systemImage: "square.stack.3d.up",
+                    isSelected: activeThreadTab == .allCombined
+                ) {
+                    activeThreadTab = .allCombined
+                }
+
+                tabButton(
+                    title: "Main",
+                    count: chronologicalMessages.count,
+                    systemImage: "envelope",
+                    isSelected: activeThreadTab == .main
+                ) {
+                    activeThreadTab = .main
+                }
+
+                ForEach(linkedThreads) { entry in
+                    tabButton(
+                        title: entry.link.label,
+                        count: entry.thread.messageCount,
+                        systemImage: "link",
+                        isSelected: activeThreadTab == .linked(entry.thread.id),
+                        tooltip: "\(entry.thread.displaySubject) — \(entry.thread.participantSummary)"
+                    ) {
+                        activeThreadTab = .linked(entry.thread.id)
+                    }
+                }
+
+                Button {
+                    showLinkThreadSheet = true
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help("Link Thread to Ticket")
+            }
+            .padding(.horizontal, 2)
+        }
+    }
+
+    @ViewBuilder
+    private func tabButton(
+        title: String,
+        count: Int,
+        systemImage: String,
+        isSelected: Bool,
+        tooltip: String? = nil,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: systemImage)
+                    .font(.caption2)
+                Text(title)
+                    .font(.caption.weight(isSelected ? .semibold : .regular))
+                Text("\(count)")
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+            }
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .tint(isSelected ? .accentColor : .secondary)
+        .help(tooltip ?? title)
+    }
+
     @ViewBuilder
     private func collapsedMessageCard(_ message: EmailMessage) -> some View {
-        let hasFileAttachments = (attachmentsByMessage[message.id] ?? []).contains { !$0.isInline && $0.contentId == nil }
+        let hasFileAttachments: Bool = {
+            if let prepared = preparedMessagesById[message.id] {
+                return !prepared.fileAttachments.isEmpty
+            }
+            return (attachmentsByMessage[message.id] ?? []).contains {
+                !Attachment.isEffectivelyInline($0, inHTML: message.bodyHTML)
+            }
+        }()
 
         Button {
             manuallyExpandedMessageIds.insert(message.id)
@@ -466,9 +688,14 @@ struct ThreadDetailView: View {
                     .foregroundStyle(message.isOutgoing ? Color.accentColor : Color.secondary)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(SearchHighlighter.highlighted(message.fromAddress.displayNameOrEmail, query: searchQuery))
-                        .font(.subheadline.weight(.medium))
-                        .lineLimit(1)
+                    HStack(spacing: 6) {
+                        Text(SearchHighlighter.highlighted(message.fromAddress.displayNameOrEmail, query: searchQuery))
+                            .font(.subheadline.weight(.medium))
+                            .lineLimit(1)
+                        if let badge = originBadgeInfo(forThreadId: message.threadId) {
+                            originBadgePill(badge)
+                        }
+                    }
                     Text(SearchHighlighter.highlighted(message.snippet, query: searchQuery))
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -507,34 +734,24 @@ struct ThreadDetailView: View {
 
     @ViewBuilder
     private func messageCard(_ message: EmailMessage) -> some View {
-        let msgAttachments = attachmentsByMessage[message.id] ?? []
-        let fileAttachments = msgAttachments.filter { !$0.isInline && $0.contentId == nil }
-        let cidMap = buildCIDMap(preferredMessageId: message.id)
-
-        let rawHTML = message.bodyHTML ?? "<pre style=\"white-space:pre-wrap; font-family:inherit;\">\(AttributionBuilder.escapeHTML(message.bodyPlain))</pre>"
-        let quoteSplit: QuoteSplitResult = {
-            if let cached = quoteSplitsByMessage[message.id] {
-                return cached
-            }
-            let priorMessages: [EmailMessage] = {
-                if let idx = chronologicalMessages.firstIndex(where: { $0.id == message.id }) {
-                    return Array(chronologicalMessages.prefix(idx))
-                }
-                return chronologicalMessages.filter { $0.id != message.id && $0.date <= message.date }
-            }()
-            let priorTexts = priorMessages.flatMap { prior -> [String] in
-                var texts = [prior.bodyPlain]
-                if let priorHTML = prior.bodyHTML {
-                    texts.append(MIMEParser.stripHTMLTags(priorHTML))
-                }
-                return texts
-            }
-            return QuoteCollapseEngine.splitQuotedHistory(html: rawHTML, priorThreadPlainTexts: priorTexts)
-        }()
+        let prepared = preparedMessagesById[message.id]
+        let fileAttachments = prepared?.fileAttachments ?? (attachmentsByMessage[message.id] ?? []).filter {
+            !Attachment.isEffectivelyInline($0, inHTML: message.bodyHTML)
+        }
+        let cidMap = prepared?.cidMap ?? [:]
+        let quoteSplit = prepared?.quoteSplit ?? QuoteSplitResult(
+            visibleHTML: message.bodyHTML ?? "<pre style=\"white-space:pre-wrap; font-family:inherit;\">\(AttributionBuilder.escapeHTML(message.bodyPlain))</pre>",
+            collapsedQuoteHTML: nil
+        )
         let isQuoteExpanded = expandedQuoteMessages.contains(message.id)
-        let htmlToRender = (quoteSplit.collapsedQuoteHTML != nil && !isQuoteExpanded) ? quoteSplit.visibleHTML : rawHTML
+        let hasCollapsedQuote = (quoteSplit.collapsedQuoteHTML != nil)
 
-        let hasRemoteImages = MessageWebView.containsRemoteImageReferences(in: htmlToRender)
+        let hasRemoteImages: Bool = {
+            if let prepared {
+                return (hasCollapsedQuote && !isQuoteExpanded) ? prepared.hasRemoteImagesVisible : prepared.hasRemoteImagesRaw
+            }
+            return false
+        }()
         let allowRemote = !env.settingsStore.data.blockRemoteImagesByDefault || allowRemoteImagesForMessage.contains(message.id)
         let forceOriginal = originalColorsForMessage.contains(message.id)
 
@@ -552,6 +769,9 @@ struct ThreadDetailView: View {
                         Text(SearchHighlighter.highlighted("<\(message.fromEmail)>", query: searchQuery))
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        if let badge = originBadgeInfo(forThreadId: message.threadId) {
+                            originBadgePill(badge)
+                        }
                     }
 
                     if !message.toAddresses.isEmpty {
@@ -603,6 +823,56 @@ struct ThreadDetailView: View {
                         .help("Open Message in New Window")
 
                         Menu {
+                            let msgTicketId: UUID? = (message.threadId == thread?.id) ? ticket?.id : nil
+                            Button {
+                                openWindow(id: "composer", value: ComposerDraftContext(
+                                    mode: msgTicketId != nil ? .ticketReply : .reply,
+                                    accountId: message.accountId,
+                                    threadId: message.threadId,
+                                    referenceMessageId: message.id,
+                                    ticketId: msgTicketId
+                                ))
+                            } label: {
+                                Label("action.reply", systemImage: "arrowshape.turn.up.left")
+                            }
+                            Button {
+                                openWindow(id: "composer", value: ComposerDraftContext(
+                                    mode: msgTicketId != nil ? .ticketReply : .replyAll,
+                                    accountId: message.accountId,
+                                    threadId: message.threadId,
+                                    referenceMessageId: message.id,
+                                    ticketId: msgTicketId
+                                ))
+                            } label: {
+                                Label("action.reply_all", systemImage: "arrowshape.turn.up.left.2")
+                            }
+                            Divider()
+                            Button {
+                                openWindow(id: "composer", value: ComposerDraftContext(
+                                    mode: .forward,
+                                    accountId: message.accountId,
+                                    threadId: message.threadId,
+                                    referenceMessageId: message.id,
+                                    ticketId: msgTicketId
+                                ))
+                            } label: {
+                                Label("action.forward", systemImage: "arrowshape.turn.up.right")
+                            }
+                            if !fileAttachments.isEmpty {
+                                Button {
+                                    openWindow(id: "composer", value: ComposerDraftContext(
+                                        mode: .forward,
+                                        accountId: message.accountId,
+                                        threadId: message.threadId,
+                                        referenceMessageId: message.id,
+                                        ticketId: msgTicketId,
+                                        includeAttachments: true
+                                    ))
+                                } label: {
+                                    Label("Forward with Attachments", systemImage: "paperclip")
+                                }
+                            }
+                            Divider()
                             if chronologicalMessages.count > 1 {
                                 Button {
                                     Task {
@@ -622,7 +892,7 @@ struct ThreadDetailView: View {
                                 }
                             }
                             Button {
-                                exportSingleMessageEML(message, attachments: msgAttachments)
+                                exportSingleMessageEML(message, attachments: attachmentsByMessage[message.id] ?? [])
                             } label: {
                                 Label("Export .eml", systemImage: "square.and.arrow.up")
                             }
@@ -708,25 +978,51 @@ struct ThreadDetailView: View {
 
             Divider()
 
-            MessageWebView(
-                htmlBody: htmlToRender,
-                attachmentsByCID: cidMap,
-                allowRemoteImages: allowRemote,
-                forceOriginalColors: forceOriginal,
-                highlightQuery: searchQuery,
-                contentHeight: Binding(
-                    get: { messageHeights[message.id] ?? 140 },
-                    set: { messageHeights[message.id] = $0 }
+            if let prepared,
+               prepared.isPurePlainText,
+               !forceOriginal,
+               !(isQuoteExpanded && hasCollapsedQuote) {
+                Text(SearchHighlighter.highlighted(prepared.visiblePlainText, query: searchQuery))
+                    .font(.system(size: 13.5))
+                    .lineSpacing(3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
+            } else {
+                let sanitizedBody: String = {
+                    if let prepared {
+                        return (hasCollapsedQuote && !isQuoteExpanded) ? prepared.sanitizedVisibleHTML : prepared.sanitizedRawHTML
+                    }
+                    let fallbackHTML = (hasCollapsedQuote && !isQuoteExpanded)
+                        ? quoteSplit.visibleHTML
+                        : (message.bodyHTML ?? "<pre style=\"white-space:pre-wrap; font-family:inherit;\">\(AttributionBuilder.escapeHTML(message.bodyPlain))</pre>")
+                    return MessageHTMLRenderer.sanitizeAndRewriteCID(fallbackHTML)
+                }()
+                let renderedDoc = MessageHTMLRenderer.wrapHTMLDocument(
+                    sanitizedBodyHTML: sanitizedBody,
+                    forceOriginalColors: forceOriginal
                 )
-            )
-            .frame(height: messageHeights[message.id] ?? 140)
+                let msgContentKey = "\(prepared?.contentFingerprint ?? message.id.uuidString)-\(isQuoteExpanded)-\(forceOriginal)"
+                let heightCacheKey = "msg-\(message.id.uuidString)-\(isQuoteExpanded)-\(forceOriginal)"
 
-            if let collapsedHTML = quoteSplit.collapsedQuoteHTML {
+                MessageBodyWebViewBox(
+                    htmlBody: sanitizedBody,
+                    preRenderedDocumentHTML: renderedDoc,
+                    contentKey: msgContentKey,
+                    attachmentsByCID: cidMap,
+                    allowRemoteImages: allowRemote,
+                    forceOriginalColors: forceOriginal,
+                    highlightQuery: searchQuery,
+                    cacheKey: heightCacheKey,
+                    defaultHeight: 140
+                )
+            }
+
+            if quoteSplit.collapsedQuoteHTML != nil {
                 let extractedCount = extractedCountBySource[message.id, default: 0]
                 let hasQuoteMatch = !isQuoteExpanded
                     && !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    && SearchHighlighter.containsMatch(in: MIMEParser.stripHTMLTags(collapsedHTML), query: searchQuery)
-                let turnCount = QuoteCollapseEngine.countQuotedTurns(in: collapsedHTML)
+                    && (prepared?.collapsedQuotePlain.map { SearchHighlighter.containsMatch(in: $0, query: searchQuery) } ?? false)
+                let turnCount = prepared?.collapsedQuoteTurnCount ?? 1
                 let collapsedTitle: String = {
                     if !modifications.isEmpty {
                         return "Show quoted history (zmiany w historii)"
@@ -869,9 +1165,15 @@ struct ThreadDetailView: View {
                     .foregroundStyle(.secondary)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(SearchHighlighter.highlighted(quoted.senderName, query: searchQuery))
-                        .font(.subheadline.weight(.medium))
-                        .lineLimit(1)
+                    HStack(spacing: 6) {
+                        Text(SearchHighlighter.highlighted(quoted.senderName, query: searchQuery))
+                            .font(.subheadline.weight(.medium))
+                            .lineLimit(1)
+                        if let srcThreadId = messageThreadIdMap[quoted.sourceMessageId],
+                           let badge = originBadgeInfo(forThreadId: srcThreadId) {
+                            originBadgePill(badge)
+                        }
+                    }
                     let preview = quoted.bodyPlain.isEmpty ? "(HTML)" : quoted.bodyPlain
                     Text(SearchHighlighter.highlighted(preview, query: searchQuery))
                         .font(.caption)
@@ -912,8 +1214,9 @@ struct ThreadDetailView: View {
 
     @ViewBuilder
     private func quotedMessageCard(_ quoted: ExtractedQuotedMessage) -> some View {
-        let cidMap = buildCIDMap(preferredMessageId: quoted.sourceMessageId)
-        let hasRemoteImages = MessageWebView.containsRemoteImageReferences(in: quoted.bodyHTML)
+        let prepared = preparedQuotedById[quoted.id]
+        let cidMap = prepared?.cidMap ?? [:]
+        let hasRemoteImages = prepared?.hasRemoteImages ?? false
         let allowRemote = !env.settingsStore.data.blockRemoteImagesByDefault || allowRemoteImagesForQuoted.contains(quoted.id)
         let forceOriginal = originalColorsForQuoted.contains(quoted.id)
 
@@ -933,6 +1236,10 @@ struct ThreadDetailView: View {
                             Text(SearchHighlighter.highlighted("<\(email)>", query: searchQuery))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                        }
+                        if let srcThreadId = messageThreadIdMap[quoted.sourceMessageId],
+                           let badge = originBadgeInfo(forThreadId: srcThreadId) {
+                            originBadgePill(badge)
                         }
                     }
 
@@ -1014,18 +1321,25 @@ struct ThreadDetailView: View {
 
             Divider()
 
-            MessageWebView(
-                htmlBody: quoted.bodyHTML,
+            let sanitizedQuotedBody = prepared?.sanitizedHTML ?? MessageHTMLRenderer.sanitizeAndRewriteCID(quoted.bodyHTML)
+            let renderedQuotedDoc = MessageHTMLRenderer.wrapHTMLDocument(
+                sanitizedBodyHTML: sanitizedQuotedBody,
+                forceOriginalColors: forceOriginal
+            )
+            let qContentKey = "\(prepared?.contentFingerprint ?? quoted.id)-\(forceOriginal)"
+            let qHeightCacheKey = "quoted-\(quoted.id)-\(forceOriginal)"
+
+            MessageBodyWebViewBox(
+                htmlBody: sanitizedQuotedBody,
+                preRenderedDocumentHTML: renderedQuotedDoc,
+                contentKey: qContentKey,
                 attachmentsByCID: cidMap,
                 allowRemoteImages: allowRemote,
                 forceOriginalColors: forceOriginal,
                 highlightQuery: searchQuery,
-                contentHeight: Binding(
-                    get: { quotedMessageHeights[quoted.id] ?? 120 },
-                    set: { quotedMessageHeights[quoted.id] = $0 }
-                )
+                cacheKey: qHeightCacheKey,
+                defaultHeight: 120
             )
-            .frame(height: quotedMessageHeights[quoted.id] ?? 120)
         }
         .padding(14)
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
@@ -1074,10 +1388,11 @@ struct ThreadDetailView: View {
             } else {
                 Button {
                     Task {
-                        if let account, let folder = foldersById[message.folderId] {
+                        if let msgAccount = accountsById[message.accountId] ?? account,
+                           let folder = foldersById[message.folderId] {
                             _ = try? await env.syncCoordinator.downloadAttachment(
                                 attachment,
-                                account: account,
+                                account: msgAccount,
                                 folder: folder,
                                 message: message
                             )
@@ -1129,10 +1444,11 @@ struct ThreadDetailView: View {
             if att.downloadState == .downloaded, let rel = att.localRelativePath,
                env.attachmentStorage.fileExists(forRelativePath: rel) {
                 resolved.append(att)
-            } else if let account, let folder = foldersById[message.folderId],
+            } else if let msgAccount = accountsById[message.accountId] ?? account,
+                      let folder = foldersById[message.folderId],
                       let fetched = try? await env.syncCoordinator.downloadAttachment(
                           att,
-                          account: account,
+                          account: msgAccount,
                           folder: folder,
                           message: message
                       ) {
@@ -1141,6 +1457,9 @@ struct ThreadDetailView: View {
             }
         }
         if didDownload {
+            if let tid = thread?.id {
+                ThreadSnapshotCache.shared.invalidate(threadId: tid)
+            }
             await loadThread()
         }
         return resolved
@@ -1205,37 +1524,58 @@ struct ThreadDetailView: View {
         }
     }
 
-    private func buildCIDMap(preferredMessageId: UUID) -> [String: CIDAttachmentResource] {
-        let toPairs: ([Attachment]) -> [(String, CIDAttachmentResource)] = { items in
-            items.compactMap { att in
-                guard let rawCID = att.contentId,
-                      let cid = Attachment.normalizeContentId(rawCID)?.lowercased(),
-                      !cid.isEmpty,
-                      let rel = att.localRelativePath else {
-                    return nil
-                }
-                let resource = CIDAttachmentResource(
-                    url: env.attachmentStorage.fileURL(forRelativePath: rel),
-                    mimeType: att.mimeType,
-                    filename: att.filename
-                )
-                return (cid, resource)
-            }
+    private func applyPreparedSnapshot(_ snapshot: PreparedThreadSnapshot, resetUIState: Bool) {
+        if resetUIState {
+            loadedThreadId = snapshot.thread.id
+            activeThreadTab = .allCombined
+            manuallyExpandedMessageIds.removeAll()
+            manuallyExpandedQuotedIds.removeAll()
+            expandedQuoteMessages.removeAll()
+            manuallyCollapsedQuoteMessages.removeAll()
+            originalColorsForQuoted.removeAll()
+            allowRemoteImagesForQuoted.removeAll()
+            expandAllMessagesInThread = false
         }
 
-        let threadCIDMap = Dictionary(
-            toPairs(Array(attachmentsByMessage.values.joined())),
-            uniquingKeysWith: { first, _ in first }
-        )
-        let msgCIDMap = Dictionary(
-            toPairs(attachmentsByMessage[preferredMessageId] ?? []),
-            uniquingKeysWith: { first, _ in first }
-        )
-        return threadCIDMap.merging(msgCIDMap) { _, msgVal in msgVal }
+        if case .linked(let activeLinkedId) = activeThreadTab,
+           !snapshot.linkedThreads.contains(where: { $0.thread.id == activeLinkedId }) {
+            activeThreadTab = .allCombined
+        }
+
+        if snapshot.thread != thread { thread = snapshot.thread }
+        if snapshot.account != account { account = snapshot.account }
+        if snapshot.ticket != ticket { ticket = snapshot.ticket }
+        if snapshot.assignedLabels != assignedLabels { assignedLabels = snapshot.assignedLabels }
+        if snapshot.chronologicalMessages != chronologicalMessages { chronologicalMessages = snapshot.chronologicalMessages }
+        if snapshot.attachmentsByMessage != attachmentsByMessage { attachmentsByMessage = snapshot.attachmentsByMessage }
+        if snapshot.foldersById != foldersById { foldersById = snapshot.foldersById }
+        accountsById = snapshot.accountsById
+        linkedThreads = snapshot.linkedThreads
+        parentLinkedTickets = snapshot.parentLinkedTickets
+        linkedMessagesByThreadId = snapshot.linkedMessagesByThreadId
+        linkedTimelinesByThreadId = snapshot.linkedTimelinesByThreadId
+        messageThreadIdMap = snapshot.messageThreadIdMap
+        preparedMessagesById = snapshot.preparedMessagesById
+        preparedQuotedById = snapshot.preparedQuotedById
+        extractedCountBySource = snapshot.extractedCountBySource
+        quoteModificationsByMessage = snapshot.quoteModificationsByMessage
+        for messageId in snapshot.quoteModificationsByMessage.keys where !manuallyCollapsedQuoteMessages.contains(messageId) {
+            expandedQuoteMessages.insert(messageId)
+        }
+        chronologicalTimeline = snapshot.mainTimeline
+        lastAppliedFingerprint = snapshot.cacheFingerprint
     }
 
     private func loadThread() async {
+        // Immediate 0ms paint from in-memory LRU cache when switching threads
+        if let requestedThreadId = threadId,
+           requestedThreadId != loadedThreadId,
+           let cached = ThreadSnapshotCache.shared.get(threadId: requestedThreadId) {
+            applyPreparedSnapshot(cached, resetUIState: true)
+        }
+
         let fetchedAllLabels = (try? await env.labelRepository.fetchAll()) ?? []
+        if Task.isCancelled { return }
         if fetchedAllLabels != allLabels { allLabels = fetchedAllLabels }
 
         let effectiveThreadId: UUID?
@@ -1247,88 +1587,219 @@ struct ThreadDetailView: View {
             effectiveThreadId = nil
         }
 
+        if Task.isCancelled { return }
+
         guard let effectiveThreadId,
               let fetchedThread = try? await env.mailRepository.fetchThread(id: effectiveThreadId) else {
+            if Task.isCancelled { return }
+            loadedThreadId = nil
+            lastAppliedFingerprint = nil
             if thread != nil { thread = nil }
             if ticket != nil { ticket = nil }
             if account != nil { account = nil }
             if !chronologicalMessages.isEmpty { chronologicalMessages = [] }
             if !attachmentsByMessage.isEmpty { attachmentsByMessage = [:] }
             if !assignedLabels.isEmpty { assignedLabels = [] }
-            if !quoteSplitsByMessage.isEmpty { quoteSplitsByMessage = [:] }
             if !chronologicalTimeline.isEmpty { chronologicalTimeline = [] }
             if !extractedCountBySource.isEmpty { extractedCountBySource = [:] }
             if !quoteModificationsByMessage.isEmpty { quoteModificationsByMessage = [:] }
+            if !preparedMessagesById.isEmpty { preparedMessagesById = [:] }
+            if !preparedQuotedById.isEmpty { preparedQuotedById = [:] }
+            if !linkedThreads.isEmpty { linkedThreads = [] }
+            if !parentLinkedTickets.isEmpty { parentLinkedTickets = [] }
+            if !accountsById.isEmpty { accountsById = [:] }
+            if !linkedMessagesByThreadId.isEmpty { linkedMessagesByThreadId = [:] }
+            if !linkedTimelinesByThreadId.isEmpty { linkedTimelinesByThreadId = [:] }
+            if !messageThreadIdMap.isEmpty { messageThreadIdMap = [:] }
             return
         }
 
-        if fetchedThread.id != loadedThreadId {
-            loadedThreadId = fetchedThread.id
-            manuallyExpandedMessageIds.removeAll()
-            manuallyExpandedQuotedIds.removeAll()
-            expandedQuoteMessages.removeAll()
-            manuallyCollapsedQuoteMessages.removeAll()
-            quotedMessageHeights.removeAll()
-            originalColorsForQuoted.removeAll()
-            allowRemoteImagesForQuoted.removeAll()
-            expandAllMessagesInThread = false
-        }
+        let isNewThreadSwitch = (fetchedThread.id != loadedThreadId)
 
         let fetchedAccount = try? await env.accountRepository.fetchAccount(id: fetchedThread.accountId)
         let fetchedTicket = try? await env.ticketRepository.fetchTicket(threadId: fetchedThread.id)
         let fetchedLabels = (try? await env.labelRepository.fetchLabels(forThreadId: fetchedThread.id)) ?? []
         let fetchedMessages = (try? await env.mailRepository.fetchMessages(threadId: fetchedThread.id)) ?? []
-        let fetchedAttachments = (try? await env.mailRepository.fetchAttachmentsMap(messageIds: fetchedMessages.map(\.id))) ?? [:]
+        var fetchedAttachments = (try? await env.mailRepository.fetchAttachmentsMap(messageIds: fetchedMessages.map(\.id))) ?? [:]
 
+        if Task.isCancelled { return }
+
+        let fetchedLinked: [TicketLinkedThreadSummary]
+        if let fetchedTicket {
+            fetchedLinked = (try? await env.ticketRepository.fetchLinkedThreads(ticketId: fetchedTicket.id)) ?? []
+        } else {
+            fetchedLinked = []
+        }
+
+        let fetchedParentTickets: [ParentLinkedTicketRef]
+        if fetchedTicket == nil {
+            let rawParents = (try? await env.ticketRepository.fetchTicketsLinkedTo(threadId: fetchedThread.id)) ?? []
+            fetchedParentTickets = rawParents.map { ParentLinkedTicketRef(ticket: $0.ticket, linkLabel: $0.linkLabel) }
+        } else {
+            fetchedParentTickets = []
+        }
+
+        var nextAccountsById: [UUID: Account] = [:]
+        if let fetchedAccount {
+            nextAccountsById[fetchedAccount.id] = fetchedAccount
+        }
         var fetchedFolders: [UUID: Folder] = foldersById
+        var loadedAccountIds = Set<UUID>()
         if let fetchedAccount {
             let folders = (try? await env.accountRepository.fetchFolders(accountId: fetchedAccount.id)) ?? []
-            fetchedFolders = Dictionary(uniqueKeysWithValues: folders.map { ($0.id, $0) })
+            for f in folders { fetchedFolders[f.id] = f }
+            loadedAccountIds.insert(fetchedAccount.id)
         }
 
-        var splitsByMessage: [UUID: QuoteSplitResult] = [:]
-        for (idx, msg) in fetchedMessages.enumerated() {
-            let priorMessages = fetchedMessages.prefix(idx)
-            let priorTexts = priorMessages.flatMap { prior -> [String] in
-                var texts = [prior.bodyPlain]
-                if let priorHTML = prior.bodyHTML {
-                    texts.append(MIMEParser.stripHTMLTags(priorHTML))
+        var nextLinkedMessages: [UUID: [EmailMessage]] = [:]
+        for entry in fetchedLinked {
+            if Task.isCancelled { return }
+            let lThread = entry.thread
+            if !loadedAccountIds.contains(lThread.accountId) {
+                loadedAccountIds.insert(lThread.accountId)
+                if let lAcc = try? await env.accountRepository.fetchAccount(id: lThread.accountId) {
+                    nextAccountsById[lAcc.id] = lAcc
                 }
-                return texts
+                let lFolders = (try? await env.accountRepository.fetchFolders(accountId: lThread.accountId)) ?? []
+                for f in lFolders { fetchedFolders[f.id] = f }
             }
-            let rawHTML = msg.bodyHTML ?? "<pre style=\"white-space:pre-wrap; font-family:inherit;\">\(AttributionBuilder.escapeHTML(msg.bodyPlain))</pre>"
-            splitsByMessage[msg.id] = QuoteCollapseEngine.splitQuotedHistory(
-                html: rawHTML,
-                priorThreadPlainTexts: priorTexts
-            )
+
+            let lMsgs = (try? await env.mailRepository.fetchMessages(threadId: lThread.id)) ?? []
+            nextLinkedMessages[lThread.id] = lMsgs
+            let lAtts = (try? await env.mailRepository.fetchAttachmentsMap(messageIds: lMsgs.map(\.id))) ?? [:]
+            for (mid, atts) in lAtts {
+                fetchedAttachments[mid] = atts
+            }
         }
 
-        let quoteAnalysis = QuoteCollapseEngine.buildExtractedQuotedMessages(
-            for: fetchedMessages,
-            quoteSplits: splitsByMessage
+        if Task.isCancelled { return }
+
+        let fingerprint = ThreadPreparationService.computeFingerprint(
+            thread: fetchedThread,
+            ticket: fetchedTicket,
+            assignedLabels: fetchedLabels,
+            messages: fetchedMessages,
+            attachmentsByMessage: fetchedAttachments,
+            linkedThreads: fetchedLinked,
+            parentLinkedTickets: fetchedParentTickets,
+            linkedMessagesByThreadId: nextLinkedMessages
         )
-        var timelineEntries: [DisplayThreadEntry] = fetchedMessages.map { .real($0) }
-        timelineEntries.append(contentsOf: quoteAnalysis.extractedMessages.map { .quoted($0) })
-        timelineEntries.sort { lhs, rhs in
-            if lhs.sortDate != rhs.sortDate {
-                return lhs.sortDate < rhs.sortDate
-            }
-            return lhs.isQuoted && !rhs.isQuoted
+
+        if !isNewThreadSwitch && fingerprint == lastAppliedFingerprint {
+            return
         }
 
-        if fetchedThread != thread { thread = fetchedThread }
-        if fetchedAccount != account { account = fetchedAccount }
-        if fetchedTicket != ticket { ticket = fetchedTicket }
-        if fetchedLabels != assignedLabels { assignedLabels = fetchedLabels }
-        if fetchedMessages != chronologicalMessages { chronologicalMessages = fetchedMessages }
-        if fetchedAttachments != attachmentsByMessage { attachmentsByMessage = fetchedAttachments }
-        if fetchedFolders != foldersById { foldersById = fetchedFolders }
-        quoteSplitsByMessage = splitsByMessage
-        extractedCountBySource = quoteAnalysis.extractedCountBySource
-        quoteModificationsByMessage = quoteAnalysis.modificationsBySource
-        for messageId in quoteAnalysis.modificationsBySource.keys where !manuallyCollapsedQuoteMessages.contains(messageId) {
-            expandedQuoteMessages.insert(messageId)
+        if let cached = ThreadSnapshotCache.shared.get(threadId: fetchedThread.id),
+           cached.cacheFingerprint == fingerprint {
+            applyPreparedSnapshot(cached, resetUIState: isNewThreadSwitch)
+            return
         }
-        chronologicalTimeline = timelineEntries
+
+        let storage = env.attachmentStorage
+        let snapshot = try? await Task.detached(priority: .userInitiated) {
+            try ThreadPreparationService.prepare(
+                thread: fetchedThread,
+                account: fetchedAccount,
+                ticket: fetchedTicket,
+                assignedLabels: fetchedLabels,
+                messages: fetchedMessages,
+                attachmentsByMessage: fetchedAttachments,
+                foldersById: fetchedFolders,
+                accountsById: nextAccountsById,
+                linkedThreads: fetchedLinked,
+                parentLinkedTickets: fetchedParentTickets,
+                linkedMessagesByThreadId: nextLinkedMessages,
+                attachmentStorage: storage,
+                cacheFingerprint: fingerprint
+            )
+        }.value
+
+        if Task.isCancelled { return }
+        guard let snapshot else { return }
+
+        ThreadSnapshotCache.shared.store(snapshot)
+        applyPreparedSnapshot(snapshot, resetUIState: isNewThreadSwitch)
+    }
+}
+
+@MainActor
+private final class MessageHeightCache {
+    static let shared = MessageHeightCache()
+
+    private var heights: [String: CGFloat] = [:]
+    private var order: [String] = []
+    private let capacity = 500
+
+    func height(for key: String, default fallback: CGFloat) -> CGFloat {
+        heights[key] ?? fallback
+    }
+
+    func setHeight(_ value: CGFloat, for key: String) {
+        heights[key] = value
+        if let idx = order.firstIndex(of: key) {
+            order.remove(at: idx)
+        }
+        order.append(key)
+        while order.count > capacity {
+            let oldest = order.removeFirst()
+            heights.removeValue(forKey: oldest)
+        }
+    }
+}
+
+private struct MessageBodyWebViewBox: View {
+    let htmlBody: String
+    let preRenderedDocumentHTML: String?
+    let contentKey: String
+    let attachmentsByCID: [String: CIDAttachmentResource]
+    let allowRemoteImages: Bool
+    let forceOriginalColors: Bool
+    let highlightQuery: String
+    let cacheKey: String
+    let defaultHeight: CGFloat
+
+    @State private var height: CGFloat
+
+    init(
+        htmlBody: String,
+        preRenderedDocumentHTML: String?,
+        contentKey: String,
+        attachmentsByCID: [String: CIDAttachmentResource],
+        allowRemoteImages: Bool,
+        forceOriginalColors: Bool,
+        highlightQuery: String,
+        cacheKey: String,
+        defaultHeight: CGFloat = 140
+    ) {
+        self.htmlBody = htmlBody
+        self.preRenderedDocumentHTML = preRenderedDocumentHTML
+        self.contentKey = contentKey
+        self.attachmentsByCID = attachmentsByCID
+        self.allowRemoteImages = allowRemoteImages
+        self.forceOriginalColors = forceOriginalColors
+        self.highlightQuery = highlightQuery
+        self.cacheKey = cacheKey
+        self.defaultHeight = defaultHeight
+        _height = State(initialValue: MessageHeightCache.shared.height(for: cacheKey, default: defaultHeight))
+    }
+
+    var body: some View {
+        MessageWebView(
+            htmlBody: htmlBody,
+            attachmentsByCID: attachmentsByCID,
+            allowRemoteImages: allowRemoteImages,
+            forceOriginalColors: forceOriginalColors,
+            highlightQuery: highlightQuery,
+            preRenderedDocumentHTML: preRenderedDocumentHTML,
+            contentKey: contentKey,
+            contentHeight: $height
+        )
+        .frame(height: height)
+        .onChange(of: height) { _, newValue in
+            MessageHeightCache.shared.setHeight(newValue, for: cacheKey)
+        }
+        .onChange(of: cacheKey) { _, newKey in
+            height = MessageHeightCache.shared.height(for: newKey, default: defaultHeight)
+        }
     }
 }

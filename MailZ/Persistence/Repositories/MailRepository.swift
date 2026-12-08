@@ -1,10 +1,17 @@
 import Foundation
 import GRDB
 
+nonisolated struct LinkedTicketRef: Codable, Hashable, Sendable, Identifiable {
+    var id: UUID { ticket.id }
+    var ticket: Ticket
+    var label: String
+}
+
 nonisolated struct ThreadListItem: Codable, Hashable, Sendable, Identifiable {
     var id: UUID { thread.id }
     var thread: EmailThread
     var ticket: Ticket?
+    var linkedTickets: [LinkedTicketRef] = []
     var accountDisplayName: String
     var accountEmail: String
     var isFlagged: Bool
@@ -30,7 +37,9 @@ nonisolated final class MailRepository: Sendable {
         labelId: UUID? = nil,
         unifiedInboxOnly: Bool = false,
         flaggedOnly: Bool = false,
+        excludeTrash: Bool = false,
         searchQuery: String = "",
+        filterSpec: ConversationFilterSpec? = nil,
         limit: Int = 100,
         offset: Int = 0
     ) async throws -> [ThreadListItem] {
@@ -82,6 +91,10 @@ nonisolated final class MailRepository: Sendable {
                 existsJoins.append("JOIN folders f ON f.id = m.folderId")
                 existsConditions.append("f.role = ?")
                 existsArgs.append(FolderRole.inbox.rawValue)
+            } else if excludeTrash {
+                existsJoins.append("JOIN folders f ON f.id = m.folderId")
+                existsConditions.append("f.role != ?")
+                existsArgs.append(FolderRole.trash.rawValue)
             }
 
             if flaggedOnly {
@@ -106,8 +119,20 @@ nonisolated final class MailRepository: Sendable {
                 arguments.append(accountId)
             }
 
+            if let filterSpec, let filterPred = Self.sqlFilterPredicate(for: filterSpec, threadAlias: "t") {
+                whereConditions.append(filterPred.sql)
+                arguments.append(contentsOf: filterPred.arguments)
+            }
+
+            let orderClause = Self.sqlOrderClause(
+                sortField: filterSpec?.sortField ?? .date,
+                ascending: filterSpec?.sortAscending ?? false,
+                threadAlias: "t",
+                ticketAlias: nil
+            )
+
             sql += " WHERE " + whereConditions.joined(separator: " AND ")
-            sql += " ORDER BY t.lastMessageAt DESC LIMIT ? OFFSET ?"
+            sql += " ORDER BY \(orderClause) LIMIT ? OFFSET ?"
             arguments.append(safeLimit)
             arguments.append(safeOffset)
 
@@ -122,6 +147,7 @@ nonisolated final class MailRepository: Sendable {
 
             let threadIds = threads.map(\.id)
             let ticketsByThread = try Self.fetchTicketsMap(db: db, threadIds: threadIds)
+            let linkedTicketsByThread = try Self.fetchLinkedTicketsMap(db: db, threadIds: threadIds)
             let labelsByThread = try Self.fetchLabelsMap(db: db, threadIds: threadIds)
 
             var items: [ThreadListItem] = []
@@ -134,6 +160,7 @@ nonisolated final class MailRepository: Sendable {
                 items.append(ThreadListItem(
                     thread: thread,
                     ticket: ticketsByThread[thread.id],
+                    linkedTickets: linkedTicketsByThread[thread.id] ?? [],
                     accountDisplayName: accountDisplayName,
                     accountEmail: accountEmail,
                     isFlagged: isFlaggedInt != 0,
@@ -142,6 +169,209 @@ nonisolated final class MailRepository: Sendable {
             }
             return items
         }
+    }
+
+    func countThreads(matching filterSpec: ConversationFilterSpec) async throws -> Int {
+        try await dbManager.read { db in
+            var whereConditions: [String] = [
+                """
+                EXISTS (SELECT 1 FROM messages m JOIN folders f ON f.id = m.folderId
+                WHERE m.threadId = t.id AND m.isDeduplicatedEcho = 0 AND f.role != ?)
+                """
+            ]
+            var arguments: [any DatabaseValueConvertible] = [FolderRole.trash.rawValue]
+            if let filterPred = Self.sqlFilterPredicate(for: filterSpec, threadAlias: "t") {
+                whereConditions.append(filterPred.sql)
+                arguments.append(contentsOf: filterPred.arguments)
+            }
+            let sql = "SELECT COUNT(*) FROM threads t WHERE " + whereConditions.joined(separator: " AND ")
+            return try Int.fetchOne(db, sql: sql, arguments: StatementArguments(arguments)) ?? 0
+        }
+    }
+
+    nonisolated static func sqlOrderClause(
+        sortField: ConversationSortField,
+        ascending: Bool,
+        threadAlias: String = "t",
+        ticketAlias: String? = nil
+    ) -> String {
+        let dir = ascending ? "ASC" : "DESC"
+        switch sortField {
+        case .date:
+            return "\(threadAlias).lastMessageAt \(dir)"
+        case .sender:
+            return "LOWER(\(threadAlias).participantSummary) \(dir), \(threadAlias).lastMessageAt DESC"
+        case .subject:
+            return "LOWER(\(threadAlias).displaySubject) \(dir), \(threadAlias).lastMessageAt DESC"
+        case .unread:
+            return "(CASE WHEN \(threadAlias).unreadCount > 0 THEN 1 ELSE 0 END) \(dir), \(threadAlias).lastMessageAt DESC"
+        case .attachments:
+            return "(CASE WHEN EXISTS (SELECT 1 FROM attachments att JOIN messages am ON am.id = att.messageId WHERE am.threadId = \(threadAlias).id AND am.isDeduplicatedEcho = 0 AND att.isInline = 0) THEN 1 ELSE 0 END) \(dir), \(threadAlias).lastMessageAt DESC"
+        case .priority:
+            if let ticketAlias {
+                return "CASE \(ticketAlias).priority WHEN 'urgent' THEN 4 WHEN 'high' THEN 3 WHEN 'normal' THEN 2 WHEN 'low' THEN 1 ELSE 0 END \(dir), \(threadAlias).lastMessageAt DESC"
+            }
+            return "COALESCE((SELECT CASE ptk.priority WHEN 'urgent' THEN 4 WHEN 'high' THEN 3 WHEN 'normal' THEN 2 WHEN 'low' THEN 1 ELSE 0 END FROM tickets ptk WHERE ptk.threadId = \(threadAlias).id LIMIT 1), 0) \(dir), \(threadAlias).lastMessageAt DESC"
+        }
+    }
+
+    nonisolated static func sqlFilterPredicate(
+        for spec: ConversationFilterSpec,
+        threadAlias: String = "t"
+    ) -> (sql: String, arguments: [any DatabaseValueConvertible])? {
+        let active = spec.effectiveConditions
+        guard !active.isEmpty else { return nil }
+
+        var fragments: [String] = []
+        var args: [any DatabaseValueConvertible] = []
+
+        func textMatchClause(
+            expr: String,
+            op: FilterConditionOperator,
+            needleLower: String
+        ) -> (sql: String, arg: String) {
+            switch op {
+            case .equals, .notEquals:
+                return ("LOWER(\(expr)) = ?", needleLower)
+            case .startsWith:
+                return ("LOWER(\(expr)) LIKE ?", "\(needleLower)%")
+            case .endsWith:
+                return ("LOWER(\(expr)) LIKE ?", "%\(needleLower)")
+            default:
+                return ("LOWER(\(expr)) LIKE ?", "%\(needleLower)%")
+            }
+        }
+
+        for cond in active {
+            switch cond.field {
+            case .sender, .recipient, .subject, .body, .anyText:
+                let needle = cond.value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                guard !needle.isEmpty else { continue }
+                let isNegated = (cond.matchOperator == .notContains || cond.matchOperator == .notEquals)
+                let prefix = isNegated ? "NOT " : ""
+
+                switch cond.field {
+                case .sender:
+                    let e1 = textMatchClause(expr: "fm.fromEmail", op: cond.matchOperator, needleLower: needle)
+                    let e2 = textMatchClause(expr: "COALESCE(fm.fromName, '')", op: cond.matchOperator, needleLower: needle)
+                    fragments.append("\(prefix)EXISTS (SELECT 1 FROM messages fm WHERE fm.threadId = \(threadAlias).id AND fm.isDeduplicatedEcho = 0 AND (\(e1.sql) OR \(e2.sql)))")
+                    args.append(contentsOf: [e1.arg, e2.arg])
+
+                case .recipient:
+                    let e1 = textMatchClause(expr: "fm.toJson", op: cond.matchOperator, needleLower: needle)
+                    let e2 = textMatchClause(expr: "fm.ccJson", op: cond.matchOperator, needleLower: needle)
+                    fragments.append("\(prefix)EXISTS (SELECT 1 FROM messages fm WHERE fm.threadId = \(threadAlias).id AND fm.isDeduplicatedEcho = 0 AND (\(e1.sql) OR \(e2.sql)))")
+                    args.append(contentsOf: [e1.arg, e2.arg])
+
+                case .subject:
+                    let e1 = textMatchClause(expr: "\(threadAlias).displaySubject", op: cond.matchOperator, needleLower: needle)
+                    let e2 = textMatchClause(expr: "fm.subject", op: cond.matchOperator, needleLower: needle)
+                    if isNegated {
+                        fragments.append("NOT (\(e1.sql) OR EXISTS (SELECT 1 FROM messages fm WHERE fm.threadId = \(threadAlias).id AND fm.isDeduplicatedEcho = 0 AND \(e2.sql)))")
+                    } else {
+                        fragments.append("(\(e1.sql) OR EXISTS (SELECT 1 FROM messages fm WHERE fm.threadId = \(threadAlias).id AND fm.isDeduplicatedEcho = 0 AND \(e2.sql)))")
+                    }
+                    args.append(contentsOf: [e1.arg, e2.arg])
+
+                case .body:
+                    let e1 = textMatchClause(expr: "fm.bodyPlain", op: cond.matchOperator, needleLower: needle)
+                    let e2 = textMatchClause(expr: "COALESCE(fm.bodyHTML, '')", op: cond.matchOperator, needleLower: needle)
+                    fragments.append("\(prefix)EXISTS (SELECT 1 FROM messages fm WHERE fm.threadId = \(threadAlias).id AND fm.isDeduplicatedEcho = 0 AND (\(e1.sql) OR \(e2.sql)))")
+                    args.append(contentsOf: [e1.arg, e2.arg])
+
+                case .anyText:
+                    let es = textMatchClause(expr: "\(threadAlias).displaySubject", op: cond.matchOperator, needleLower: needle)
+                    let ef = textMatchClause(expr: "fm.fromEmail", op: cond.matchOperator, needleLower: needle)
+                    let en = textMatchClause(expr: "COALESCE(fm.fromName, '')", op: cond.matchOperator, needleLower: needle)
+                    let et = textMatchClause(expr: "fm.toJson", op: cond.matchOperator, needleLower: needle)
+                    let ec = textMatchClause(expr: "fm.ccJson", op: cond.matchOperator, needleLower: needle)
+                    let eb = textMatchClause(expr: "fm.bodyPlain", op: cond.matchOperator, needleLower: needle)
+                    let eh = textMatchClause(expr: "COALESCE(fm.bodyHTML, '')", op: cond.matchOperator, needleLower: needle)
+                    let msgSub = "EXISTS (SELECT 1 FROM messages fm WHERE fm.threadId = \(threadAlias).id AND fm.isDeduplicatedEcho = 0 AND (\(ef.sql) OR \(en.sql) OR \(et.sql) OR \(ec.sql) OR \(eb.sql) OR \(eh.sql))"
+                    if isNegated {
+                        fragments.append("NOT (\(es.sql) OR \(msgSub))")
+                    } else {
+                        fragments.append("(\(es.sql) OR \(msgSub))")
+                    }
+                    args.append(contentsOf: [es.arg, ef.arg, en.arg, et.arg, ec.arg, eb.arg, eh.arg])
+
+                default:
+                    break
+                }
+
+            case .date:
+                let cal = Calendar.current
+                switch cond.matchOperator {
+                case .inLastDays:
+                    let days = max(0, cond.intValue)
+                    let start = cal.date(byAdding: .day, value: -days, to: cal.startOfDay(for: Date())) ?? Date()
+                    fragments.append("\(threadAlias).lastMessageAt >= ?")
+                    args.append(start)
+                case .after:
+                    let start = cal.startOfDay(for: cond.dateValue)
+                    fragments.append("\(threadAlias).lastMessageAt >= ?")
+                    args.append(start)
+                case .before:
+                    let end = cal.date(byAdding: DateComponents(day: 1, second: -1), to: cal.startOfDay(for: cond.dateValue)) ?? cond.dateValue
+                    fragments.append("\(threadAlias).lastMessageAt <= ?")
+                    args.append(end)
+                case .between:
+                    let low = min(cond.dateValue, cond.dateEndValue)
+                    let high = max(cond.dateValue, cond.dateEndValue)
+                    let start = cal.startOfDay(for: low)
+                    let end = cal.date(byAdding: DateComponents(day: 1, second: -1), to: cal.startOfDay(for: high)) ?? high
+                    fragments.append("(\(threadAlias).lastMessageAt >= ? AND \(threadAlias).lastMessageAt <= ?)")
+                    args.append(contentsOf: [start, end])
+                default:
+                    break
+                }
+
+            case .account:
+                let isNeg = (cond.matchOperator == .isNot)
+                fragments.append("\(threadAlias).accountId \(isNeg ? "!=" : "=") ?")
+                args.append(cond.value)
+
+            case .label:
+                let isNeg = (cond.matchOperator == .isNot)
+                fragments.append("\(isNeg ? "NOT " : "")EXISTS (SELECT 1 FROM thread_labels tl WHERE tl.threadId = \(threadAlias).id AND tl.labelId = ?)")
+                args.append(cond.value)
+
+            case .folderRole:
+                let isNeg = (cond.matchOperator == .isNot)
+                fragments.append("\(isNeg ? "NOT " : "")EXISTS (SELECT 1 FROM messages fm JOIN folders ff ON ff.id = fm.folderId WHERE fm.threadId = \(threadAlias).id AND fm.isDeduplicatedEcho = 0 AND ff.role = ?)")
+                args.append(cond.value)
+
+            case .isUnread:
+                let wantTrue = (cond.value != "false")
+                fragments.append("\(threadAlias).unreadCount \(wantTrue ? "> 0" : "= 0")")
+
+            case .isFlagged:
+                let wantTrue = (cond.value != "false")
+                fragments.append("\(wantTrue ? "" : "NOT ")EXISTS (SELECT 1 FROM messages fm WHERE fm.threadId = \(threadAlias).id AND fm.isFlagged = 1 AND fm.isDeduplicatedEcho = 0)")
+
+            case .hasAttachments:
+                let wantTrue = (cond.value != "false")
+                fragments.append("\(wantTrue ? "" : "NOT ")EXISTS (SELECT 1 FROM attachments att JOIN messages fm ON fm.id = att.messageId WHERE fm.threadId = \(threadAlias).id AND fm.isDeduplicatedEcho = 0 AND att.isInline = 0)")
+
+            case .hasTicket:
+                let wantTrue = (cond.value != "false")
+                fragments.append("\(wantTrue ? "" : "NOT ")EXISTS (SELECT 1 FROM tickets ftk WHERE ftk.threadId = \(threadAlias).id)")
+
+            case .ticketStatus:
+                let isNeg = (cond.matchOperator == .isNot)
+                fragments.append("\(isNeg ? "NOT " : "")EXISTS (SELECT 1 FROM tickets ftk WHERE ftk.threadId = \(threadAlias).id AND ftk.status = ?)")
+                args.append(cond.value)
+
+            case .ticketPriority:
+                let isNeg = (cond.matchOperator == .isNot)
+                fragments.append("\(isNeg ? "NOT " : "")EXISTS (SELECT 1 FROM tickets ftk WHERE ftk.threadId = \(threadAlias).id AND ftk.priority = ?)")
+                args.append(cond.value)
+            }
+        }
+
+        guard !fragments.isEmpty else { return nil }
+        let joiner = spec.matchMode == .all ? " AND " : " OR "
+        return ("(" + fragments.joined(separator: joiner) + ")", args)
     }
 
     func fetchAllThreadsForPicker(
@@ -257,6 +487,24 @@ nonisolated final class MailRepository: Sendable {
                 .filter(Column("accountId") == accountId && Column("normalizedSubject") == trimmed)
                 .order(Column("lastMessageAt").desc)
                 .fetchOne(db)
+        }
+    }
+
+    func fetchLatestMessageMeta(threadId: UUID) async throws -> (date: Date, isOutgoing: Bool)? {
+        try await dbManager.read { db in
+            let sql = """
+                SELECT date, isOutgoing
+                FROM messages
+                WHERE threadId = ? AND isDeduplicatedEcho = 0
+                ORDER BY date DESC
+                LIMIT 1
+                """
+            guard let row = try Row.fetchOne(db, sql: sql, arguments: [threadId]) else {
+                return nil
+            }
+            let date: Date = row["date"]
+            let isOutgoing: Bool = row["isOutgoing"]
+            return (date, isOutgoing)
         }
     }
 
@@ -662,6 +910,36 @@ nonisolated final class MailRepository: Sendable {
             let tickets = try Ticket.filter(chunk.contains(Column("threadId"))).fetchAll(db)
             for ticket in tickets where result[ticket.threadId] == nil {
                 result[ticket.threadId] = ticket
+            }
+            idx = end
+        }
+        return result
+    }
+
+    static func fetchLinkedTicketsMap(db: Database, threadIds: [UUID]) throws -> [UUID: [LinkedTicketRef]] {
+        guard !threadIds.isEmpty else { return [:] }
+        var result: [UUID: [LinkedTicketRef]] = [:]
+        let chunkSize = 400
+        var idx = 0
+        while idx < threadIds.count {
+            let end = min(idx + chunkSize, threadIds.count)
+            let chunk = Array(threadIds[idx..<end])
+            let placeholders = Array(repeating: "?", count: chunk.count).joined(separator: ", ")
+            let sql = """
+                SELECT tlt.threadId AS linkedThreadId, tlt.label AS linkLabel, tk.*
+                FROM ticket_linked_threads tlt
+                JOIN tickets tk ON tk.id = tlt.ticketId
+                WHERE tlt.threadId IN (\(placeholders))
+                ORDER BY tlt.createdAt ASC
+                """
+            let rows = try Row.fetchAll(db, sql: sql, arguments: StatementArguments(chunk))
+            for row in rows {
+                guard let linkedThreadId = UUID.fromDatabaseValue(row["linkedThreadId"]),
+                      let linkLabel: String = row["linkLabel"] else {
+                    continue
+                }
+                let ticket = try Ticket(row: row)
+                result[linkedThreadId, default: []].append(LinkedTicketRef(ticket: ticket, label: linkLabel))
             }
             idx = end
         }

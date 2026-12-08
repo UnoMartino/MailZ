@@ -27,19 +27,22 @@
 
 ### Multi-Account Mail & Protocols
 - **IMAP, POP3 & SMTP**: Direct protocol clients supporting Implicit TLS (`993`/`995`/`465`), STARTTLS, custom POP3 polling intervals, and configurable server deletion policies (`Never`, `Immediately`, `After X days`).
-- **MIME & RFC 2047 Support**: Native MIME parsing and construction, UTF-8 / RFC 2047 header encoding/decoding, inline `cid:` image extraction and rendering, and multi-attachment handling.
+- **MIME & RFC 2047 / RFC 2231 Support**: Native MIME parsing and construction, UTF-8 / RFC 2047 header decoding, RFC 2231 multi-part filename continuations (`filename*0`, `name*0`), embedded `message/rfc822` forwarded `.eml` attachment extraction, and `cid:`-aware inline vs. downloadable attachment detection.
 - **Unified Inbox, Drafts & Undo Send**: Unified and per-account folder trees, automatic draft persistence, configurable Undo Send countdown, and a toggleable isolated Demo Mode backed by `mailz-demo.sqlite`.
+- **Sorting, Compound Filters & Saved Views**: Dynamic conversation sorting (`Date`, `Sender`, `Subject`, `Unread`, `Attachments`, `Priority`), multi-condition `AND`/`OR` filter builder (text, date ranges / last N days, account, label, folder role, unread, flagged, attachments, ticket status/priority), and persistent **Saved Views** in the sidebar with live thread counts.
 
 ### Smart Threading & History Integrity
 - **Automatic & Manual Threading**: Subject and header-based thread matching alongside manual **Merge with Thread** and **Split Thread** operations.
 - **Quoted History Extraction**: Automatically separates quoted reply chains (including Outlook divider lines and localized header blocks) into clean, chronological message cards inside the thread timeline.
 - **History Tampering Detection**: Compares quoted reply history against previous messages in the thread, flags modifications in the UI, and automatically expands `Show quoted history` when discrepancies are detected.
 - **Full Thread History & Rebuild History**: Optional composer and Quick Reply toggles to either rebuild the complete chronological conversation history (`Full Thread History`) or cleanly reconstruct the replied message's attached quote chain (`Rebuild History`) using the configured attribution style.
+- **Fast Thread Switching & Smooth Scrolling**: Background `O(N)` thread preparation with LRU snapshot caching, pooled `WKWebView` instances with cached content-blocking rules and `cid:` image reads, isolated per-card height caching, read-then-write dark mode DOM styling, and native SwiftUI rendering for pure plain-text messages.
 - **Pop-Out Windows & Export**: Open full threads or individual messages in dedicated windows and export threads for archival or sharing.
 
 ### Rich HTML Composer & Editor Preferences
 - **Full macOS Typography**: Access every installed system font family (`NSFontManager`), pinned quick-access fonts (`Aptos`, `Helvetica Neue`, `Arial`, `Georgia`, `Times New Roman`, `Verdana`, `Courier New`, `Menlo`), exact `pt` sizing with `-`/`+` steppers and `8–72 pt` presets, and live toolbar state synchronized with the cursor position.
 - **Formatting & Paste Controls**: Paragraph styles (`Normal`, `H1`–`H3`, `Quote`, `Code Block`), inline formatting (`Bold`, `Italic`, `Underline`, `Strikethrough`), text/highlight colors, alignment, bulleted/numbered lists, link insertion, and paste options (**Paste with Formatting**, **Paste without Formatting** via `Cmd+Shift+V`, and **Paste as Quotation**).
+- **Forwarding & Attachment Preview**: Keep standard **Forward** attachment-free or use **Forward with Attachments** (`Cmd+Opt+F`) to preload source attachments, and inspect any attached file in the composer via read-only **Quick Look** or **Open Read-Only**.
 - **Rich Quick Reply, Templates & Scoped Signatures**: Both Quick Reply and the full composer use the rich HTML editor with `/shortcut` template insertion and full HTML formatting preserved across **Open in Window**, alongside visual/raw HTML signature editing scoped globally, per account, or separately for standard mail vs. helpdesk tickets.
 - **Dedicated Editor Settings Tab**: Configure default font family, font size in `pt`, line spacing, and spell checking (defaulting to **Aptos 12 pt**).
 
@@ -49,6 +52,7 @@
 
 ### Integrated Helpdesk & Ticketing
 - **Ticket Workflow**: Convert any email thread into a tracked ticket with customizable subject tag formatting (prefix/suffix, digits, separator), statuses (`New`, `Open`, `Pending`, `Closed`), priorities (`Low`, `Normal`, `High`, `Urgent`), SLA evaluation badges, inline editable internal notes (positioned between Labels and Attachments in the ticket inspector), and configurable auto-CC.
+- **Linked Ticket Threads**: Attach external vendor, RMA, distributor, or internal threads to any ticket with configurable label presets in Settings, inspect them via `All (Combined)`, `Main`, and per-thread tabs (keeping external replies isolated from customer ticket tags and auto-CC), manage links in the ticket inspector, and spot clickable `Linked:` ticket badges directly in the Inbox list.
 
 ### Labels & Compound Automation Rules
 - **Color Labels**: Create custom color labels, assign them via toolbar or list right-click menu with instant UI refresh, and filter conversations by label.
@@ -67,8 +71,8 @@
 MailZ/
 ├── App/            # AppEnvironment, AppCommands (menu bar & shortcuts)
 ├── Core/
-│   ├── Formatting/ # AttributionBuilder, QuoteCollapseEngine, TemplateRenderer, ThreadExportService, VCardSerializer
-│   ├── Models/     # Account, AppSettings, AutomationRule, EmailMessage, EmailThread, Ticket, MailLabel, Draft
+│   ├── Formatting/ # AttributionBuilder, QuoteCollapseEngine, TemplateRenderer, ThreadExportService, ThreadPreparationService, VCardSerializer
+│   ├── Models/     # Account, AppSettings, AutomationRule, EmailMessage, EmailThread, SavedFilter, Ticket, MailLabel, Draft
 │   ├── Notifications/
 │   └── Security/   # KeychainService (stable keychain access group)
 ├── Demo/           # DemoDataSeeder & DemoTransportSimulator
@@ -78,7 +82,7 @@ MailZ/
 │   ├── Protocols/  # IMAPClient, POP3Client, SMTPClient
 │   ├── Sync/       # MessageIngestionService, OutgoingMailService, SyncCoordinator
 │   └── Transport/  # MailCredentials, MailTransport
-├── Persistence/    # DatabaseManager, Migrations (V1–V4), AttachmentStorage, Repositories
+├── Persistence/    # DatabaseManager, Migrations (V1–V5), AttachmentStorage, Repositories
 ├── Resources/      # Localizable.xcstrings (en, pl)
 └── UI/             # Composer, Contacts, HTML (WKWebView), Main views, Settings tabs, Ticket inspector
 ```
