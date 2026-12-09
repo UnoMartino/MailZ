@@ -3,6 +3,56 @@ import SwiftUI
 struct TicketRulesSettingsTab: View {
     @Environment(AppEnvironment.self) private var env
     @State private var newPresetName: String = ""
+    @State private var newHolidayDate: Date = Date()
+
+    private static let holidayISOFormatter: DateFormatter = {
+        let df = DateFormatter()
+        df.locale = Locale(identifier: "en_US_POSIX")
+        df.timeZone = TimeZone.current
+        df.dateFormat = "yyyy-MM-dd"
+        return df
+    }()
+
+    private static let weekdayLabels: [(weekday: Int, title: String)] = [
+        (2, "Mon"), (3, "Tue"), (4, "Wed"), (5, "Thu"), (6, "Fri"), (7, "Sat"), (1, "Sun")
+    ]
+
+    private static let startTimeQuarterHourSlots: [Int] = Array(stride(from: 0, through: 23 * 60 + 45, by: 15))
+    private static let endTimeQuarterHourSlots: [Int] = Array(stride(from: 15, through: 24 * 60, by: 15))
+
+    private static func formatMinutesOfDay(_ totalMinutes: Int) -> String {
+        String(format: "%02d:%02d", totalMinutes / 60, totalMinutes % 60)
+    }
+
+    private var startMinutesBinding: Binding<Int> {
+        Binding(
+            get: {
+                let raw = env.settingsStore.data.slaWorkStartHour * 60 + env.settingsStore.data.slaWorkStartMinute
+                let clamped = min(max(0, raw), 23 * 60 + 45)
+                return (clamped / 15) * 15
+            },
+            set: { newMinutes in
+                let clamped = min(max(0, newMinutes), 23 * 60 + 45)
+                env.settingsStore.data.slaWorkStartHour = clamped / 60
+                env.settingsStore.data.slaWorkStartMinute = clamped % 60
+            }
+        )
+    }
+
+    private var endMinutesBinding: Binding<Int> {
+        Binding(
+            get: {
+                let raw = env.settingsStore.data.slaWorkEndHour * 60 + env.settingsStore.data.slaWorkEndMinute
+                let clamped = min(max(15, raw), 24 * 60)
+                return (clamped / 15) * 15
+            },
+            set: { newMinutes in
+                let clamped = min(max(15, newMinutes), 24 * 60)
+                env.settingsStore.data.slaWorkEndHour = clamped / 60
+                env.settingsStore.data.slaWorkEndMinute = clamped % 60
+            }
+        )
+    }
 
     var body: some View {
         @Bindable var store = env.settingsStore
@@ -63,13 +113,108 @@ struct TicketRulesSettingsTab: View {
                     .foregroundStyle(.secondary)
             }
 
-            Section("Ticket Reply Defaults") {
+            Section("SLA Business Hours & Holidays") {
+                Toggle("Count SLA elapsed time only during business hours", isOn: $store.data.slaBusinessHoursEnabled)
+
+                if store.data.slaBusinessHoursEnabled {
+                    HStack(spacing: 6) {
+                        Text("Workdays:")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        ForEach(Self.weekdayLabels, id: \.weekday) { day in
+                            let isSelected = store.data.slaWorkDays.contains(day.weekday)
+                            Button(day.title) {
+                                if isSelected {
+                                    store.data.slaWorkDays.removeAll { $0 == day.weekday }
+                                } else {
+                                    store.data.slaWorkDays.append(day.weekday)
+                                }
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .tint(isSelected ? .accentColor : .secondary)
+                        }
+                    }
+
+                    HStack(spacing: 12) {
+                        Picker("Start", selection: startMinutesBinding) {
+                            ForEach(Self.startTimeQuarterHourSlots, id: \.self) { minutes in
+                                Text(Self.formatMinutesOfDay(minutes)).tag(minutes)
+                            }
+                        }
+                        .frame(width: 150)
+
+                        Picker("End", selection: endMinutesBinding) {
+                            ForEach(Self.endTimeQuarterHourSlots, id: \.self) { minutes in
+                                Text(Self.formatMinutesOfDay(minutes)).tag(minutes)
+                            }
+                        }
+                        .frame(width: 150)
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text("Holidays (\(store.data.slaHolidays.count))")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Add Polish Holidays (\(Calendar.current.component(.year, from: Date())))") {
+                                let year = Calendar.current.component(.year, from: Date())
+                                let merged = Set(store.data.slaHolidays).union(AppSettingsData.polishPublicHolidays(forYear: year))
+                                store.data.slaHolidays = merged.sorted()
+                            }
+                            .controlSize(.small)
+                        }
+
+                        HStack(spacing: 8) {
+                            DatePicker("Holiday Date", selection: $newHolidayDate, displayedComponents: .date)
+                                .labelsHidden()
+                            Button("Add Holiday") {
+                                let iso = Self.holidayISOFormatter.string(from: newHolidayDate)
+                                if !store.data.slaHolidays.contains(iso) {
+                                    store.data.slaHolidays.append(iso)
+                                    store.data.slaHolidays.sort()
+                                }
+                            }
+                            .controlSize(.small)
+                        }
+
+                        if !store.data.slaHolidays.isEmpty {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 6) {
+                                    ForEach(store.data.slaHolidays, id: \.self) { iso in
+                                        HStack(spacing: 4) {
+                                            Text(iso)
+                                                .font(.caption.monospacedDigit())
+                                            Button {
+                                                store.data.slaHolidays.removeAll { $0 == iso }
+                                            } label: {
+                                                Image(systemName: "xmark.circle.fill")
+                                                    .font(.caption2)
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                            .buttonStyle(.plain)
+                                        }
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 3)
+                                        .background(Color.secondary.opacity(0.12), in: Capsule())
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Section("Ticket Reply & Linking Automation") {
                 Toggle("Use Reply All by default when replying from a ticket", isOn: $store.data.ticketDefaultReplyAll)
                 Picker("Default Status After Agent Reply", selection: $store.data.ticketReplyDefaultNextStatus) {
                     ForEach(TicketStatus.allCases, id: \.self) { status in
                         Label(status.localizedTitle, systemImage: status.systemImage).tag(status)
                     }
                 }
+                Toggle("Auto-link incoming threads matching a ticket Serial Number", isOn: $store.data.autoLinkBySerialNumberEnabled)
+                Toggle("Warn before sending when attachment is mentioned but missing", isOn: $store.data.warnMissingAttachmentOnSend)
             }
 
             Section("Linked Thread Names") {

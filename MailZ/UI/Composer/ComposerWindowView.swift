@@ -31,11 +31,20 @@ struct ComposerWindowView: View {
     @State private var includeFullThreadHistory: Bool = false
     @State private var rebuildHistory: Bool = false
 
+    private struct PendingTemplatePrompt: Identifiable {
+        let id = UUID()
+        let template: CannedResponse
+        let variables: [String]
+    }
+
     @State private var attachments: [OutgoingAttachmentPayload] = []
     @State private var quickLookURL: URL?
     @State private var quickLookURLs: [URL] = []
     @State private var previewTempDirectory: URL?
     @State private var showTemplatePopover: Bool = false
+    @State private var pendingTemplatePrompt: PendingTemplatePrompt?
+    @State private var showMissingAttachmentAlert: Bool = false
+    @State private var detectedMissingAttachmentPhrase: String = ""
     @State private var templateSearchText: String = ""
     @State private var showLinkSheet: Bool = false
     @State private var linkURLInput: String = "https://"
@@ -79,6 +88,37 @@ struct ComposerWindowView: View {
         }
         .sheet(isPresented: $showLinkSheet) {
             linkPromptSheet
+        }
+        .sheet(item: $pendingTemplatePrompt) { prompt in
+            TemplateVariablesSheet(
+                template: prompt.template,
+                variables: prompt.variables,
+                ticket: ticket
+            ) { renderOverrides, enteredValues, saveToTicket in
+                let renderedHTML = TemplateRenderer.renderHTML(
+                    prompt.template.htmlContent,
+                    context: currentTemplateContext(),
+                    overrides: renderOverrides
+                )
+                let replacingSlash = editorController.activeSlashQuery != nil
+                editorController.insertHTMLAtCursor(renderedHTML, replacingSlashToken: replacingSlash)
+                if saveToTicket, let currentTicket = ticket {
+                    Task {
+                        await persistCustomFields(overrides: enteredValues, ticket: currentTicket)
+                    }
+                }
+            }
+        }
+        .alert("Missing Attachment?", isPresented: $showMissingAttachmentAlert) {
+            Button("Send Anyway") {
+                Task { await sendMessage() }
+            }
+            Button("Attach Files...") {
+                attachFilesWithPanel()
+            }
+            Button("action.cancel", role: .cancel) {}
+        } message: {
+            Text("Your message mentions \"\(detectedMissingAttachmentPhrase)\" but no files are attached.")
         }
         .quickLookPreview($quickLookURL, in: quickLookURLs)
         .onDisappear {
@@ -504,12 +544,17 @@ struct ComposerWindowView: View {
                 .popover(isPresented: $showTemplatePopover, arrowEdge: .bottom) {
                     TemplatePickerPopover(
                         searchText: $templateSearchText,
-                        templateContext: currentTemplateContext()
-                    ) { _, renderedHTML in
-                        let replacingSlash = editorController.activeSlashQuery != nil
-                        editorController.insertHTMLAtCursor(renderedHTML, replacingSlashToken: replacingSlash)
-                        showTemplatePopover = false
-                    }
+                        templateContext: currentTemplateContext(),
+                        onSelect: { _, renderedHTML in
+                            let replacingSlash = editorController.activeSlashQuery != nil
+                            editorController.insertHTMLAtCursor(renderedHTML, replacingSlashToken: replacingSlash)
+                            showTemplatePopover = false
+                        },
+                        onSelectWithUnresolved: { template, variables in
+                            showTemplatePopover = false
+                            pendingTemplatePrompt = PendingTemplatePrompt(template: template, variables: variables)
+                        }
+                    )
                 }
 
                 Button {
@@ -880,7 +925,7 @@ struct ComposerWindowView: View {
             .keyboardShortcut(.cancelAction)
 
             Button {
-                Task { await sendMessage() }
+                Task { await attemptSend() }
             } label: {
                 if isSending {
                     ProgressView()
@@ -957,6 +1002,14 @@ struct ComposerWindowView: View {
         }
 
         activeDraftId = context.draftId
+
+        for path in context.initialAttachmentFilePaths {
+            let url = URL(fileURLWithPath: path)
+            addAttachment(from: url)
+            if url.path.contains("MailZTransfer") {
+                try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+            }
+        }
 
         if let preferredAccountId = context.accountId,
            fetchedAccounts.contains(where: { $0.id == preferredAccountId }) {
@@ -1239,8 +1292,51 @@ struct ComposerWindowView: View {
             date: Date(),
             subject: subject,
             ticketId: ticket?.displayCode ?? "",
-            agentName: env.settingsStore.data.agentDisplayName
+            agentName: env.settingsStore.data.agentDisplayName,
+            serialNumber: ticket?.serialNumber ?? "",
+            partNumber: ticket?.partNumber ?? "",
+            customerName: ticket?.customerName ?? "",
+            rmaNumber: ticket?.rmaNumber ?? ""
         )
+    }
+
+    private func persistCustomFields(overrides: [String: String], ticket currentTicket: Ticket) async {
+        var nextSN = currentTicket.serialNumber
+        var nextPN = currentTicket.partNumber
+        var nextCustomer = currentTicket.customerName
+        var nextRMA = currentTicket.rmaNumber
+        var changed = false
+
+        for (token, rawValue) in overrides {
+            let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, let kind = TemplateVariablesSheet.customFieldKind(for: token) else { continue }
+            switch kind {
+            case .serialNumber:
+                nextSN = trimmed
+                changed = true
+            case .partNumber:
+                nextPN = trimmed
+                changed = true
+            case .customer:
+                nextCustomer = trimmed
+                changed = true
+            case .rmaNumber:
+                nextRMA = trimmed
+                changed = true
+            }
+        }
+
+        if changed,
+           let updated = try? await env.ticketWorkflow.updateCustomFields(
+               ticketId: currentTicket.id,
+               serialNumber: nextSN,
+               partNumber: nextPN,
+               customerName: nextCustomer,
+               rmaNumber: nextRMA
+           ) {
+            ticket = updated
+            env.triggerRefresh([.list, .inspector])
+        }
     }
 
     private func attachFilesWithPanel() {
@@ -1259,16 +1355,10 @@ struct ComposerWindowView: View {
         var handled = false
         for provider in providers where provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
             handled = true
-            provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
-                if let data = item as? Data,
-                   let url = URL(dataRepresentation: data, relativeTo: nil) {
-                    Task { @MainActor in
-                        addAttachment(from: url)
-                    }
-                } else if let url = item as? URL {
-                    Task { @MainActor in
-                        addAttachment(from: url)
-                    }
+            _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                guard let url else { return }
+                Task { @MainActor in
+                    addAttachment(from: url)
                 }
             }
         }
@@ -1276,6 +1366,10 @@ struct ComposerWindowView: View {
     }
 
     private func addAttachment(from url: URL) {
+        let access = url.startAccessingSecurityScopedResource()
+        defer {
+            if access { url.stopAccessingSecurityScopedResource() }
+        }
         guard let data = try? Data(contentsOf: url) else { return }
         let utType = UTType(filenameExtension: url.pathExtension)
         let mime = utType?.preferredMIMEType ?? "application/octet-stream"
@@ -1284,6 +1378,20 @@ struct ComposerWindowView: View {
             mimeType: mime,
             data: data
         ))
+    }
+
+    private func attemptSend() async {
+        if env.settingsStore.data.warnMissingAttachmentOnSend && attachments.isEmpty {
+            let latestContent = await editorController.requestCurrentContent()
+            let rawHTML = latestContent.html.isEmpty ? currentHTMLOutput : latestContent.html
+            let authoredPlain = MissingAttachmentDetector.extractAuthoredPlainText(fromHTML: rawHTML)
+            if let phrase = MissingAttachmentDetector.detectAttachmentMention(in: authoredPlain) {
+                detectedMissingAttachmentPhrase = phrase
+                showMissingAttachmentAlert = true
+                return
+            }
+        }
+        await sendMessage()
     }
 
     private func sendMessage() async {

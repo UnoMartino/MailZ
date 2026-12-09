@@ -29,7 +29,7 @@
 - **IMAP, POP3 & SMTP**: Direct protocol clients supporting Implicit TLS (`993`/`995`/`465`), STARTTLS, custom POP3 polling intervals, and configurable server deletion policies (`Never`, `Immediately`, `After X days`).
 - **MIME & RFC 2047 / RFC 2231 Support**: Native MIME parsing and construction, UTF-8 / RFC 2047 header decoding, RFC 2231 multi-part filename continuations (`filename*0`, `name*0`), embedded `message/rfc822` forwarded `.eml` attachment extraction, and `cid:`-aware inline vs. downloadable attachment detection.
 - **Unified Inbox, Drafts & Undo Send**: Unified and per-account folder trees, automatic draft persistence, configurable Undo Send countdown, and a toggleable isolated Demo Mode backed by `mailz-demo.sqlite`.
-- **Sorting, Compound Filters & Saved Views**: Dynamic conversation sorting (`Date`, `Sender`, `Subject`, `Unread`, `Attachments`, `Priority`), multi-condition `AND`/`OR` filter builder (text, date ranges / last N days, account, label, folder role, unread, flagged, attachments, ticket status/priority), and persistent **Saved Views** in the sidebar with live thread counts.
+- **Sorting, Compound Filters & Saved Views**: Dynamic conversation sorting (`Date`, `Sender`, `Subject`, `Unread`, `Attachments`, `Priority`), multi-condition `AND`/`OR` filter builder (text, date ranges / last N days, account, label, folder role, unread, flagged, attachments, ticket status/priority, and ticket custom fields: `Serial Number`, `Part Number`, `RMA Number`, `Customer`), full-text search across indexed `PDF`/`TXT`/`LOG`/`CSV` attachments (`attachments_fts`), and persistent **Saved Views** in the sidebar with live thread counts.
 
 ### Smart Threading & History Integrity
 - **Automatic & Manual Threading**: Subject and header-based thread matching alongside manual **Merge with Thread** and **Split Thread** operations.
@@ -42,17 +42,18 @@
 ### Rich HTML Composer & Editor Preferences
 - **Full macOS Typography**: Access every installed system font family (`NSFontManager`), pinned quick-access fonts (`Aptos`, `Helvetica Neue`, `Arial`, `Georgia`, `Times New Roman`, `Verdana`, `Courier New`, `Menlo`), exact `pt` sizing with `-`/`+` steppers and `8–72 pt` presets, and live toolbar state synchronized with the cursor position.
 - **Formatting, Paste & WYSIWYG Spacing**: Paragraph styles (`Normal`, `H1`–`H3`, `Quote`, `Code Block`), inline formatting (`Bold`, `Italic`, `Underline`, `Strikethrough`), text/highlight colors, alignment, bulleted/numbered lists, link insertion, paste options (**Paste with Formatting**, **Paste without Formatting** via `Cmd+Shift+V`, and **Paste as Quotation**), plus consistent WYSIWYG paragraph spacing across the editor, main thread view, pop-out message window, PDF export, and outgoing HTML.
-- **Forwarding & Attachment Preview**: Keep standard **Forward** attachment-free or use **Forward with Attachments** (`Cmd+Opt+F`) to preload source attachments, and inspect any attached file in the composer via read-only **Quick Look** or **Open Read-Only**.
-- **Rich Quick Reply, Templates & Scoped Signatures**: Both Quick Reply and the full composer use the rich HTML editor with `/shortcut` template insertion and full HTML formatting preserved across **Open in Window**, alongside visual/raw HTML signature editing scoped globally, per account, or separately for standard mail vs. helpdesk tickets.
+- **Forwarding & Attachment Preview**: Keep standard **Forward** attachment-free or use **Forward with Attachments** (`Cmd+Opt+F`) to preload source attachments, attach files directly in Quick Reply (file picker, drag & drop, transfer on **Open in Window**), drag & drop downloaded attachments from message cards or the inspector straight into Composer / Quick Reply, inspect any attached file via read-only **Quick Look** or **Open Read-Only**, and get warned before sending when an attachment mention (`PL`/`EN`) is detected with no files attached.
+- **Rich Quick Reply, Interactive Templates & Scoped Signatures**: Both Quick Reply and the full composer use the rich HTML editor with `/shortcut` template insertion, interactive template variable prompts linked to ticket custom fields (`{{serial_number}}`, `{{part_number}}`, `{{rma_number}}`, `{{customer}}`) with optional save-back to the ticket and automatic `XXX` fallback when left blank, full HTML formatting preserved across **Open in Window**, and visual/raw HTML signature editing scoped globally, per account, or separately for standard mail vs. helpdesk tickets.
 - **Dedicated Editor Settings Tab**: Configure default font family, font size in `pt`, line spacing, and spell checking (defaulting to **Aptos 12 pt**).
 
 ### Adaptive Dark Mode & Attachments
 - **Smart Dark Mode**: Adapts dark foreground text, washed-out backgrounds, and harsh inline highlights in both the message reader and composer while preserving original colors upon send or via the one-click **Original Colors** toggle.
-- **Batch Attachment Actions**: Message attachments are displayed directly below the message header (above the body) as well as in the right-hand inspector, with **Preview All** (Quick Look) and **Download All** actions.
+- **Batch Attachment Actions, Search & Drag & Drop**: Message attachments are displayed directly below the message header (above the body) as well as in the right-hand inspector, with **Preview All** (Quick Look), **Download All**, drag & drop into Composer or Quick Reply, and FTS5 content indexing for `PDF`, `TXT`, `LOG`, and `CSV` files (`attachments_fts`).
 
 ### Integrated Helpdesk & Ticketing
-- **Ticket Workflow**: Convert any email thread into a tracked ticket with customizable subject tag formatting (prefix/suffix, digits, separator), statuses (`New`, `Open`, `Pending`, `Closed`), priorities (`Low`, `Normal`, `High`, `Urgent`), SLA evaluation badges, inline editable internal notes (positioned between Labels and Attachments in the ticket inspector), and configurable auto-CC.
-- **Linked Ticket Threads**: Attach external vendor, RMA, distributor, or internal threads to any ticket with configurable label presets in Settings, inspect them via `All (Combined)`, `Main`, and per-thread tabs (keeping external replies isolated from customer ticket tags and auto-CC), manage links in the ticket inspector, and spot clickable `Linked:` ticket badges directly in the Inbox list.
+- **Ticket Workflow & Custom Fields**: Convert any email thread into a tracked ticket with customizable subject tag formatting (prefix/suffix, digits, separator), statuses (`New`, `Open`, `Pending`, `Closed`), priorities (`Low`, `Normal`, `High`, `Urgent`), SLA evaluation badges, inline editable internal notes (positioned between Labels and Attachments in the ticket inspector), configurable auto-CC, and dedicated **Custom Fields** (`Serial Number`, `Part Number`, `RMA Number`, `Customer`) featuring visible labels, `Auto-detect` regex extraction, FTS5 search, Saved Filter support, and bidirectional template variable sync.
+- **SLA Business Hours & Holidays**: Count SLA elapsed time exclusively during configured workdays and 15-minute `Start`/`End` business-hour slots (`00:00`–`24:00`), with custom holiday dates and one-click Polish public holiday import in Settings.
+- **Linked Ticket Threads & Serial Auto-Link**: Attach external vendor, RMA, distributor, or internal threads to any ticket with configurable label presets in Settings, inspect them via `All (Combined)`, `Main`, and per-thread tabs (keeping external replies isolated from customer ticket tags and auto-CC), accept or dismiss **Serial Number** link suggestions in the inspector (plus optional automatic linking on sync), and spot clickable `Linked:` ticket badges directly in the Inbox list.
 
 ### Labels & Compound Automation Rules
 - **Color Labels**: Create custom color labels, assign them via toolbar or list right-click menu with instant UI refresh, and filter conversations by label.
@@ -63,6 +64,9 @@
 - **Notifications & Dock Badge**: System notifications via `UNUserNotificationCenter` that automatically clear once a message is read, plus optional unread count badge on the Dock icon.
 - **Command Palette, Full Reload & Multi-Language UI**: Quick navigation and actions via `Cmd+K`, full UI/cache/database stack reload via **View -> Reload App & UI** (`Cmd+Shift+R`), contextual **Helpdesk Demo** menu shown only when Demo Mode is active, and an in-app language switcher (`System Default`, `Polski`, `English`) in Settings.
 
+### Storage, Maintenance & Backup
+- **Storage & Backup Settings Tab**: View live SQLite database and attachment cache metrics, run SQLite `VACUUM`, trigger FTS5 index rebuilds (messages, tickets, and attachments), purge expired IMAP attachment caches, and create or restore encrypted-safe local `.zip` archives of the workspace database and attachments.
+
 ---
 
 ## Architecture & Project Structure
@@ -71,18 +75,18 @@
 MailZ/
 ├── App/            # AppEnvironment, AppCommands (menu bar & shortcuts)
 ├── Core/
-│   ├── Formatting/ # AttributionBuilder, QuoteCollapseEngine, TemplateRenderer, ThreadExportService, ThreadPreparationService, VCardSerializer
+│   ├── Formatting/ # AttachmentTextExtractor, AttributionBuilder, MissingAttachmentDetector, QuoteCollapseEngine, TemplateRenderer, ThreadExportService, ThreadPreparationService, VCardSerializer
 │   ├── Models/     # Account, AppSettings, AutomationRule, EmailMessage, EmailThread, SavedFilter, Ticket, MailLabel, Draft
 │   ├── Notifications/
 │   └── Security/   # KeychainService (stable keychain access group)
 ├── Demo/           # DemoDataSeeder & DemoTransportSimulator
-├── Helpdesk/       # RuleEngine, SubjectNormalizer, ThreadMatchingEngine, ThreadMergeSplitService, TicketWorkflowService
+├── Helpdesk/       # RuleEngine, SubjectNormalizer, ThreadMatchingEngine, ThreadMergeSplitService, TicketCustomFieldsExtractor, TicketSLAEvaluator, TicketWorkflowService
 ├── Networking/
 │   ├── MIME/       # MIMEBuilder, MIMEParser, RFC2047Decoder
 │   ├── Protocols/  # IMAPClient, POP3Client, SMTPClient
 │   ├── Sync/       # MessageIngestionService, OutgoingMailService, SyncCoordinator
 │   └── Transport/  # MailCredentials, MailTransport
-├── Persistence/    # DatabaseManager, Migrations (V1–V5), AttachmentStorage, Repositories
+├── Persistence/    # DatabaseManager, DatabaseMaintenanceService, Migrations (V1–V7), AttachmentStorage, Repositories
 ├── Resources/      # Localizable.xcstrings (en, pl)
 └── UI/             # Composer, Contacts, HTML (WKWebView), Main views, Settings tabs, Ticket inspector
 ```

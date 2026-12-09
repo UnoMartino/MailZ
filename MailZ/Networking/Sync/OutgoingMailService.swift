@@ -175,6 +175,12 @@ nonisolated final class OutgoingMailService: Sendable {
                 attachmentId: attId,
                 filename: payload.filename
             )
+            let fileURL = attachmentStorage.fileURL(forRelativePath: relPath)
+            let extractedText = AttachmentTextExtractor.extractText(
+                from: fileURL,
+                mimeType: payload.mimeType,
+                filename: payload.filename
+            )
             savedAttachments.append(Attachment(
                 id: attId,
                 messageId: messageId,
@@ -185,7 +191,8 @@ nonisolated final class OutgoingMailService: Sendable {
                 sizeBytes: Int64(payload.data.count),
                 localRelativePath: relPath,
                 imapPartSpecifier: nil,
-                downloadState: .downloaded
+                downloadState: .downloaded,
+                extractedText: extractedText
             ))
         }
 

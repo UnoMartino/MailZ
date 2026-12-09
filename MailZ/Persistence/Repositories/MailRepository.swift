@@ -74,13 +74,20 @@ nonisolated final class MailRepository: Sendable {
             if !trimmedQuery.isEmpty {
                 let ftsQuery = Self.buildFTSQuery(trimmedQuery)
                 if !ftsQuery.isEmpty {
-                    existsJoins.append("JOIN messages_fts fts ON fts.rowid = m.rowid")
-                    existsConditions.append("messages_fts MATCH ?")
+                    existsConditions.append("""
+                        (m.rowid IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)
+                         OR EXISTS (
+                             SELECT 1 FROM attachments att
+                             JOIN attachments_fts afts ON afts.rowid = att.rowid
+                             WHERE att.messageId = m.id AND attachments_fts MATCH ?
+                         ))
+                        """)
+                    existsArgs.append(ftsQuery)
                     existsArgs.append(ftsQuery)
                 } else {
                     let pattern = "%\(trimmedQuery)%"
-                    existsConditions.append("(m.subject LIKE ? OR m.bodyPlain LIKE ? OR m.fromEmail LIKE ?)")
-                    existsArgs.append(contentsOf: [pattern, pattern, pattern])
+                    existsConditions.append("(m.subject LIKE ? OR m.bodyPlain LIKE ? OR m.fromEmail LIKE ? OR EXISTS (SELECT 1 FROM attachments att WHERE att.messageId = m.id AND (att.filename LIKE ? OR att.extractedText LIKE ?)))")
+                    existsArgs.append(contentsOf: [pattern, pattern, pattern, pattern, pattern])
                 }
             }
 
@@ -366,6 +373,24 @@ nonisolated final class MailRepository: Sendable {
                 let isNeg = (cond.matchOperator == .isNot)
                 fragments.append("\(isNeg ? "NOT " : "")EXISTS (SELECT 1 FROM tickets ftk WHERE ftk.threadId = \(threadAlias).id AND ftk.priority = ?)")
                 args.append(cond.value)
+
+            case .ticketSerialNumber, .ticketPartNumber, .ticketCustomer, .ticketRMANumber:
+                let col: String
+                switch cond.field {
+                case .ticketSerialNumber: col = "COALESCE(ftk.serialNumber, '')"
+                case .ticketPartNumber: col = "COALESCE(ftk.partNumber, '')"
+                case .ticketRMANumber: col = "COALESCE(ftk.rmaNumber, '')"
+                default: col = "COALESCE(ftk.customerName, '')"
+                }
+                let needle = cond.value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                let isNegOp = cond.matchOperator == .notContains || cond.matchOperator == .notEquals
+                let clause = textMatchClause(expr: col, op: cond.matchOperator, needleLower: needle)
+                if isNegOp {
+                    fragments.append("(NOT EXISTS (SELECT 1 FROM tickets ftk WHERE ftk.threadId = \(threadAlias).id) OR EXISTS (SELECT 1 FROM tickets ftk WHERE ftk.threadId = \(threadAlias).id AND \(clause.sql)))")
+                } else {
+                    fragments.append("EXISTS (SELECT 1 FROM tickets ftk WHERE ftk.threadId = \(threadAlias).id AND \(clause.sql))")
+                }
+                args.append(clause.arg)
             }
         }
 

@@ -47,6 +47,7 @@ nonisolated struct ComposerDraftContext: Codable, Hashable, Sendable {
     var includeFullThreadHistory: Bool
     var rebuildHistory: Bool
     var includeAttachments: Bool
+    var initialAttachmentFilePaths: [String]
 
     init(
         draftId: UUID = UUID(),
@@ -60,7 +61,8 @@ nonisolated struct ComposerDraftContext: Codable, Hashable, Sendable {
         initialBodyHTML: String? = nil,
         includeFullThreadHistory: Bool = false,
         rebuildHistory: Bool = false,
-        includeAttachments: Bool = false
+        includeAttachments: Bool = false,
+        initialAttachmentFilePaths: [String] = []
     ) {
         self.draftId = draftId
         self.existingDraftId = existingDraftId
@@ -74,6 +76,7 @@ nonisolated struct ComposerDraftContext: Codable, Hashable, Sendable {
         self.includeFullThreadHistory = includeFullThreadHistory
         self.rebuildHistory = rebuildHistory
         self.includeAttachments = includeAttachments
+        self.initialAttachmentFilePaths = initialAttachmentFilePaths
     }
 
     init(from decoder: Decoder) throws {
@@ -90,6 +93,7 @@ nonisolated struct ComposerDraftContext: Codable, Hashable, Sendable {
         self.includeFullThreadHistory = try container.decodeIfPresent(Bool.self, forKey: .includeFullThreadHistory) ?? false
         self.rebuildHistory = try container.decodeIfPresent(Bool.self, forKey: .rebuildHistory) ?? false
         self.includeAttachments = try container.decodeIfPresent(Bool.self, forKey: .includeAttachments) ?? false
+        self.initialAttachmentFilePaths = try container.decodeIfPresent([String].self, forKey: .initialAttachmentFilePaths) ?? []
     }
 }
 
@@ -528,6 +532,43 @@ final class AppEnvironment {
             await self?.syncCoordinator.syncAllAccounts()
             await self?.refreshDockBadge()
         }
+    }
+
+    func restoreDatabaseBackup(from zipURL: URL) async throws {
+        guard !isReloadingApp && !isSwitchingDatabase else { return }
+        isReloadingApp = true
+        defer { isReloadingApp = false }
+
+        syncCoordinator.stopAll()
+        pendingUndoSend?.timerTask?.cancel()
+        pendingUndoSend = nil
+
+        ThreadSnapshotCache.shared.invalidateAll()
+        MessageHeightCache.shared.clear()
+        MessageWebView.clearCaches()
+
+        databaseManager.close()
+
+        try DatabaseMaintenanceService.restoreBackupArchive(
+            from: zipURL,
+            profile: activeDatabaseProfile,
+            attachmentsBaseURL: attachmentStorage.baseDirectory
+        )
+
+        let newStack = Self.makeStack(
+            profile: activeDatabaseProfile,
+            keychainService: keychainService,
+            settingsStore: settingsStore
+        )
+        applyStack(newStack)
+
+        try? await accountRepository.cleanupAndNormalizeFolders()
+        await syncCoordinator.configureSchedulers()
+        await refreshDockBadge()
+
+        uiReloadToken = UUID()
+        triggerRefresh(.all)
+        statusBannerMessage = "Przywrócono kopię zapasową i przeładowano aplikację."
     }
 
     private func switchDatabase(to targetProfile: DatabaseProfile, forceResetDemo: Bool) async {

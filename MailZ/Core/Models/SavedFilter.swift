@@ -57,6 +57,10 @@ nonisolated enum FilterConditionField: String, Codable, CaseIterable, Sendable {
     case hasTicket
     case ticketStatus
     case ticketPriority
+    case ticketSerialNumber
+    case ticketPartNumber
+    case ticketCustomer
+    case ticketRMANumber
 
     var displayTitle: String {
         switch self {
@@ -75,12 +79,16 @@ nonisolated enum FilterConditionField: String, Codable, CaseIterable, Sendable {
         case .hasTicket: return "Has Ticket"
         case .ticketStatus: return "Ticket Status"
         case .ticketPriority: return "Ticket Priority"
+        case .ticketSerialNumber: return "Serial Number"
+        case .ticketPartNumber: return "Part Number"
+        case .ticketCustomer: return "Customer"
+        case .ticketRMANumber: return "RMA Number"
         }
     }
 
     var valueKind: ValueKind {
         switch self {
-        case .sender, .recipient, .subject, .body, .anyText:
+        case .sender, .recipient, .subject, .body, .anyText, .ticketSerialNumber, .ticketPartNumber, .ticketCustomer, .ticketRMANumber:
             return .text
         case .date:
             return .date

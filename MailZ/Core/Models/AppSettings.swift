@@ -101,6 +101,18 @@ nonisolated enum TicketTagPosition: String, Codable, CaseIterable, Sendable {
     case suffix
 }
 
+nonisolated struct SLABusinessHoursConfig: Codable, Hashable, Sendable {
+    var enabled: Bool = false
+    /// Calendar weekdays (1 = Sunday ... 7 = Saturday). Default Monday..Friday.
+    var workDays: [Int] = [2, 3, 4, 5, 6]
+    var startHour: Int = 8
+    var startMinute: Int = 0
+    var endHour: Int = 16
+    var endMinute: Int = 0
+    /// Holiday dates in YYYY-MM-DD local calendar format.
+    var holidays: [String] = []
+}
+
 nonisolated struct AppSettingsData: Codable, Sendable, Equatable {
     var attributionStyle: AttributionStyle = .simple
     var customAttributionTemplate: String = "On {{date}}, {{sender_name}} <{{sender_email}}> (CC: {{cc}}) wrote regarding \"{{subject}}\":"
@@ -139,6 +151,76 @@ nonisolated struct AppSettingsData: Codable, Sendable, Equatable {
     var defaultEditorLineHeight: Double = 1.5
     var editorSpellCheckEnabled: Bool = true
     var linkedThreadLabelPresets: [String] = ["Vendor", "RMA", "Distributor", "Internal", "Logistics"]
+
+    var slaBusinessHoursEnabled: Bool = false
+    var slaWorkDays: [Int] = [2, 3, 4, 5, 6]
+    var slaWorkStartHour: Int = 8
+    var slaWorkStartMinute: Int = 0
+    var slaWorkEndHour: Int = 16
+    var slaWorkEndMinute: Int = 0
+    var slaHolidays: [String] = []
+
+    var autoLinkBySerialNumberEnabled: Bool = false
+    var warnMissingAttachmentOnSend: Bool = true
+
+    var slaBusinessHoursConfig: SLABusinessHoursConfig {
+        SLABusinessHoursConfig(
+            enabled: slaBusinessHoursEnabled,
+            workDays: slaWorkDays,
+            startHour: slaWorkStartHour,
+            startMinute: slaWorkStartMinute,
+            endHour: slaWorkEndHour,
+            endMinute: slaWorkEndMinute,
+            holidays: slaHolidays
+        )
+    }
+
+    static func polishPublicHolidays(forYear year: Int) -> [String] {
+        var dates: [String] = [
+            String(format: "%04d-01-01", year),
+            String(format: "%04d-01-06", year),
+            String(format: "%04d-05-01", year),
+            String(format: "%04d-05-03", year),
+            String(format: "%04d-08-15", year),
+            String(format: "%04d-11-01", year),
+            String(format: "%04d-11-11", year),
+            String(format: "%04d-12-24", year),
+            String(format: "%04d-12-25", year),
+            String(format: "%04d-12-26", year)
+        ]
+
+        // Anonymous Gregorian Computus for Easter Sunday
+        let a = year % 19
+        let b = year / 100
+        let c = year % 100
+        let d = b / 4
+        let e = b % 4
+        let f = (b + 8) / 25
+        let g = (b - f + 1) / 3
+        let h = (19 * a + b - d - g + 15) % 30
+        let i = c / 4
+        let k = c % 4
+        let l = (32 + 2 * e + 2 * i - h - k) % 7
+        let m = (a + 11 * h + 22 * l) / 451
+        let month = (h + l - 7 * m + 114) / 31
+        let day = ((h + l - 7 * m + 114) % 31) + 1
+
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone.current
+        if let easterSunday = cal.date(from: DateComponents(year: year, month: month, day: day)) {
+            let df = DateFormatter()
+            df.calendar = cal
+            df.locale = Locale(identifier: "en_US_POSIX")
+            df.dateFormat = "yyyy-MM-dd"
+            if let easterMonday = cal.date(byAdding: .day, value: 1, to: easterSunday) {
+                dates.append(df.string(from: easterMonday))
+            }
+            if let corpusChristi = cal.date(byAdding: .day, value: 60, to: easterSunday) {
+                dates.append(df.string(from: corpusChristi))
+            }
+        }
+        return Array(Set(dates)).sorted()
+    }
 
     var editorFontFamilyCSS: String {
         Self.cssFontFamily(for: defaultEditorFontFamily)
@@ -228,6 +310,16 @@ nonisolated struct AppSettingsData: Codable, Sendable, Equatable {
         editorSpellCheckEnabled = try c.decodeIfPresent(Bool.self, forKey: .editorSpellCheckEnabled) ?? true
         let decodedPresets = try c.decodeIfPresent([String].self, forKey: .linkedThreadLabelPresets)
         linkedThreadLabelPresets = (decodedPresets?.isEmpty == false) ? decodedPresets! : ["Vendor", "RMA", "Distributor", "Internal", "Logistics"]
+        slaBusinessHoursEnabled = try c.decodeIfPresent(Bool.self, forKey: .slaBusinessHoursEnabled) ?? false
+        let decodedDays = try c.decodeIfPresent([Int].self, forKey: .slaWorkDays)
+        slaWorkDays = (decodedDays?.isEmpty == false) ? decodedDays! : [2, 3, 4, 5, 6]
+        slaWorkStartHour = try c.decodeIfPresent(Int.self, forKey: .slaWorkStartHour) ?? 8
+        slaWorkStartMinute = try c.decodeIfPresent(Int.self, forKey: .slaWorkStartMinute) ?? 0
+        slaWorkEndHour = try c.decodeIfPresent(Int.self, forKey: .slaWorkEndHour) ?? 16
+        slaWorkEndMinute = try c.decodeIfPresent(Int.self, forKey: .slaWorkEndMinute) ?? 0
+        slaHolidays = try c.decodeIfPresent([String].self, forKey: .slaHolidays) ?? []
+        autoLinkBySerialNumberEnabled = try c.decodeIfPresent(Bool.self, forKey: .autoLinkBySerialNumberEnabled) ?? false
+        warnMissingAttachmentOnSend = try c.decodeIfPresent(Bool.self, forKey: .warnMissingAttachmentOnSend) ?? true
     }
 }
 

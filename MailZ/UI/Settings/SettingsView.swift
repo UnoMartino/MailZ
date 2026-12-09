@@ -52,8 +52,14 @@ struct SettingsView: View {
                 .tabItem {
                     Label("settings.tab.labels_rules", systemImage: "tag")
                 }
+
+            StorageAndBackupSettingsTab()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .tabItem {
+                    Label("Storage & Backup", systemImage: "externaldrive")
+                }
         }
-        .frame(width: 940, height: 670)
+        .frame(width: 980, height: 670)
         .environment(env)
     }
 }

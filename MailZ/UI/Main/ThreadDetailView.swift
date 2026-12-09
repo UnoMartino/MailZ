@@ -360,7 +360,8 @@ struct ThreadDetailView: View {
                                     ticket: ticket,
                                     lastMessageDate: latest.date,
                                     lastMessageIsOutgoing: latest.isOutgoing,
-                                    defaultSLAMinutes: env.settingsStore.data.defaultSLAMinutes
+                                    defaultSLAMinutes: env.settingsStore.data.defaultSLAMinutes,
+                                    businessHours: env.settingsStore.data.slaBusinessHoursConfig
                                 )
                                 SLABadge(evaluation: sla)
                             }
@@ -1408,6 +1409,12 @@ struct ThreadDetailView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(Color.secondary.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
+        .onDrag {
+            if let dragURL = env.attachmentStorage.dragFileURL(for: attachment) {
+                return NSItemProvider(contentsOf: dragURL) ?? NSItemProvider()
+            }
+            return NSItemProvider()
+        }
     }
 
     private var emptyDetailState: some View {

@@ -29,6 +29,11 @@ struct TicketInspectorView: View {
     @State private var showLinkThreadSheet: Bool = false
     @State private var renamingLinkId: UUID?
     @State private var renamingLinkLabel: String = ""
+    @State private var suggestedLinkThreads: [EmailThread] = []
+    @State private var customSerialNumber: String = ""
+    @State private var customPartNumber: String = ""
+    @State private var customCustomerName: String = ""
+    @State private var customRMANumber: String = ""
     @State private var showExportSheet: Bool = false
     @State private var isPreparingExport: Bool = false
     @State private var quickLookURL: URL?
@@ -46,6 +51,8 @@ struct TicketInspectorView: View {
                     headerSection(ticket)
                     Divider()
                     controlsSection(ticket)
+                    Divider()
+                    customFieldsSection(ticket)
                     Divider()
                     slaSection(ticket)
                     Divider()
@@ -242,7 +249,8 @@ struct TicketInspectorView: View {
             ticket: ticket,
             lastMessageDate: lastMessageDate,
             lastMessageIsOutgoing: lastMessageIsOutgoing,
-            defaultSLAMinutes: defaultMinutes
+            defaultSLAMinutes: defaultMinutes,
+            businessHours: env.settingsStore.data.slaBusinessHoursConfig
         )
 
         VStack(alignment: .leading, spacing: 8) {
@@ -459,6 +467,12 @@ struct TicketInspectorView: View {
                     }
                     .padding(6)
                     .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+                    .onDrag {
+                        if let dragURL = env.attachmentStorage.dragFileURL(for: entry.attachment) {
+                            return NSItemProvider(contentsOf: dragURL) ?? NSItemProvider()
+                        }
+                        return NSItemProvider()
+                    }
                 }
             }
         }
@@ -499,6 +513,93 @@ struct TicketInspectorView: View {
                 Text(settings.ticketTaggingEnabled ? "Subject tag: [\(ticket.displayCode)]" : "Subject tag disabled (RFC headers)")
                     .font(.caption)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func customFieldsSection(_ ticket: Ticket) -> some View {
+        let currentSN = ticket.serialNumber ?? ""
+        let currentPN = ticket.partNumber ?? ""
+        let currentCust = ticket.customerName ?? ""
+        let currentRMA = ticket.rmaNumber ?? ""
+        let isDirty = customSerialNumber.trimmingCharacters(in: .whitespacesAndNewlines) != currentSN
+            || customPartNumber.trimmingCharacters(in: .whitespacesAndNewlines) != currentPN
+            || customCustomerName.trimmingCharacters(in: .whitespacesAndNewlines) != currentCust
+            || customRMANumber.trimmingCharacters(in: .whitespacesAndNewlines) != currentRMA
+
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label("Custom Fields", systemImage: "list.bullet.rectangle")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button {
+                    Task {
+                        let msgs = (try? await env.mailRepository.fetchMessages(threadId: ticket.threadId)) ?? []
+                        let extracted = TicketCustomFieldsExtractor.extract(from: msgs, fallbackSubject: ticket.subject)
+                        if let sn = extracted.serialNumber, customSerialNumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            customSerialNumber = sn
+                        }
+                        if let pn = extracted.partNumber, customPartNumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            customPartNumber = pn
+                        }
+                        if let cust = extracted.customerName ?? ticket.requesterName,
+                           customCustomerName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            customCustomerName = cust
+                        }
+                        if let rma = extracted.rmaNumber, customRMANumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            customRMANumber = rma
+                        }
+                    }
+                } label: {
+                    Label("Auto-detect", systemImage: "wand.and.stars")
+                        .font(.caption2)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help("Extract Serial Number, Part Number, RMA Number, and Customer from messages")
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                customFieldRow("Serial Number", text: $customSerialNumber)
+                customFieldRow("Part Number", text: $customPartNumber)
+                customFieldRow("RMA Number", text: $customRMANumber)
+                customFieldRow("Customer", text: $customCustomerName)
+            }
+
+            if isDirty {
+                HStack {
+                    Spacer()
+                    Button("Save Fields") {
+                        Task {
+                            _ = try? await env.ticketWorkflow.updateCustomFields(
+                                ticketId: ticket.id,
+                                serialNumber: customSerialNumber,
+                                partNumber: customPartNumber,
+                                customerName: customCustomerName,
+                                rmaNumber: customRMANumber
+                            )
+                            await loadTicketDetails()
+                            env.triggerRefresh([.list, .thread, .inspector])
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func customFieldRow(_ title: String, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(.secondary)
+            TextField("", text: text)
+                .labelsHidden()
+                .textFieldStyle(.roundedBorder)
+                .font(.caption)
         }
     }
 
@@ -876,6 +977,68 @@ struct TicketInspectorView: View {
                     )
                 }
             }
+
+            if !suggestedLinkThreads.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Suggested Links (SN match)")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+
+                    ForEach(suggestedLinkThreads) { candidate in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(candidate.displaySubject)
+                                .font(.caption.weight(.medium))
+                                .lineLimit(2)
+                            Text("\(candidate.participantSummary) · \(candidate.messageCount) msgs")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                            HStack(spacing: 6) {
+                                Button {
+                                    let defaultLabel = env.settingsStore.data.linkedThreadLabelPresets.first(where: {
+                                        $0.caseInsensitiveCompare("RMA") == .orderedSame
+                                    }) ?? env.settingsStore.data.linkedThreadLabelPresets.first ?? "RMA"
+                                    Task {
+                                        _ = try? await env.ticketWorkflow.linkThreadToTicket(
+                                            ticketId: ticket.id,
+                                            threadId: candidate.id,
+                                            label: defaultLabel
+                                        )
+                                        await loadTicketDetails()
+                                        env.triggerRefresh([.list, .thread, .inspector])
+                                    }
+                                } label: {
+                                    Label("Link (\(env.settingsStore.data.linkedThreadLabelPresets.first ?? "RMA"))", systemImage: "link.badge.plus")
+                                        .font(.caption2)
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.small)
+
+                                Button("Dismiss") {
+                                    Task {
+                                        try? await env.ticketRepository.dismissLinkSuggestion(
+                                            ticketId: ticket.id,
+                                            threadId: candidate.id
+                                        )
+                                        await loadTicketDetails()
+                                    }
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+
+                                Spacer()
+                            }
+                        }
+                        .padding(8)
+                        .background(Color.orange.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8)
+                                .stroke(Color.orange.opacity(0.22), lineWidth: 1)
+                        )
+                    }
+                }
+                .padding(.top, 4)
+            }
         }
     }
 
@@ -978,10 +1141,20 @@ struct TicketInspectorView: View {
             notes = []
             links = []
             linkedThreads = []
+            suggestedLinkThreads = []
+            customSerialNumber = ""
+            customPartNumber = ""
+            customCustomerName = ""
+            customRMANumber = ""
             return
         }
+        customSerialNumber = ticket.serialNumber ?? ""
+        customPartNumber = ticket.partNumber ?? ""
+        customCustomerName = ticket.customerName ?? ""
+        customRMANumber = ticket.rmaNumber ?? ""
         notes = (try? await env.ticketRepository.fetchNotes(ticketId: ticket.id)) ?? []
         links = (try? await env.ticketRepository.fetchMessageLinks(ticketId: ticket.id)) ?? []
         linkedThreads = (try? await env.ticketRepository.fetchLinkedThreads(ticketId: ticket.id)) ?? []
+        suggestedLinkThreads = (try? await env.ticketRepository.fetchSerialNumberLinkSuggestions(for: ticket)) ?? []
     }
 }

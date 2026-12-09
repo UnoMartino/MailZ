@@ -95,6 +95,8 @@ nonisolated final class DatabaseManager: Sendable {
         V3ScalePerformance.register(in: &migrator)
         V4CompoundAutomationRules.register(in: &migrator)
         V5SavedFiltersAndLinkedThreads.register(in: &migrator)
+        V6CustomFieldsAndAttachmentFTS.register(in: &migrator)
+        V7TicketRMANumber.register(in: &migrator)
         try migrator.migrate(writer)
     }
 

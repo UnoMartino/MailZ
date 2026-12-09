@@ -83,6 +83,53 @@ nonisolated final class AttachmentStorage: Sendable {
         try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
     }
 
+    func dragFileURL(for attachment: Attachment) -> URL? {
+        guard attachment.downloadState == .downloaded,
+              let rel = attachment.localRelativePath else {
+            return nil
+        }
+        let sourceURL = fileURL(forRelativePath: rel)
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: sourceURL.path) else { return nil }
+
+        let dragDir = fm.temporaryDirectory
+            .appendingPathComponent("MailZDrag", isDirectory: true)
+            .appendingPathComponent(attachment.id.uuidString, isDirectory: true)
+        try? fm.createDirectory(at: dragDir, withIntermediateDirectories: true)
+
+        let cleanName = Self.sanitizeFilename(attachment.filename)
+        let destURL = dragDir.appendingPathComponent(cleanName, isDirectory: false)
+        if fm.fileExists(atPath: destURL.path) {
+            return destURL
+        }
+        do {
+            try fm.linkItem(at: sourceURL, to: destURL)
+            return destURL
+        } catch {
+            do {
+                try fm.copyItem(at: sourceURL, to: destURL)
+                return destURL
+            } catch {
+                return nil
+            }
+        }
+    }
+
+    static func writeTemporaryTransferFile(filename: String, data: Data) -> URL? {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory
+            .appendingPathComponent("MailZTransfer", isDirectory: true)
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        do {
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            let url = dir.appendingPathComponent(sanitizeFilename(filename), isDirectory: false)
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
+        }
+    }
+
     func exportAttachments(
         _ items: [(filename: String, relativePath: String)],
         toDirectory directoryURL: URL

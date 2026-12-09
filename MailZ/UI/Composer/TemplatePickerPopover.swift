@@ -5,6 +5,7 @@ struct TemplatePickerPopover: View {
     @Binding var searchText: String
     let templateContext: TemplateContext
     let onSelect: (CannedResponse, String) -> Void
+    var onSelectWithUnresolved: ((CannedResponse, [String]) -> Void)? = nil
 
     @State private var responses: [CannedResponse] = []
 
@@ -31,8 +32,13 @@ struct TemplatePickerPopover: View {
             } else {
                 List(responses) { item in
                     Button {
-                        let renderedHTML = TemplateRenderer.renderHTML(item.htmlContent, context: templateContext)
-                        onSelect(item, renderedHTML)
+                        let unresolved = TemplateRenderer.unresolvedVariables(in: item.htmlContent, context: templateContext)
+                        if !unresolved.isEmpty, let onSelectWithUnresolved {
+                            onSelectWithUnresolved(item, unresolved)
+                        } else {
+                            let renderedHTML = TemplateRenderer.renderHTML(item.htmlContent, context: templateContext)
+                            onSelect(item, renderedHTML)
+                        }
                     } label: {
                         VStack(alignment: .leading, spacing: 3) {
                             HStack {

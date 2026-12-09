@@ -79,6 +79,10 @@ nonisolated struct Ticket: Identifiable, Codable, Hashable, Sendable, FetchableR
     var updatedAt: Date
     var closedAt: Date?
     var slaThresholdMinutes: Int?
+    var serialNumber: String?
+    var partNumber: String?
+    var customerName: String?
+    var rmaNumber: String?
 
     init(
         id: UUID = UUID(),
@@ -94,7 +98,11 @@ nonisolated struct Ticket: Identifiable, Codable, Hashable, Sendable, FetchableR
         createdAt: Date = Date(),
         updatedAt: Date = Date(),
         closedAt: Date? = nil,
-        slaThresholdMinutes: Int? = nil
+        slaThresholdMinutes: Int? = nil,
+        serialNumber: String? = nil,
+        partNumber: String? = nil,
+        customerName: String? = nil,
+        rmaNumber: String? = nil
     ) {
         self.id = id
         self.displayCode = displayCode
@@ -110,6 +118,10 @@ nonisolated struct Ticket: Identifiable, Codable, Hashable, Sendable, FetchableR
         self.updatedAt = updatedAt
         self.closedAt = closedAt
         self.slaThresholdMinutes = slaThresholdMinutes
+        self.serialNumber = serialNumber
+        self.partNumber = partNumber
+        self.customerName = customerName
+        self.rmaNumber = rmaNumber
     }
 }
 

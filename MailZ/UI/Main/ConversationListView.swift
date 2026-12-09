@@ -830,6 +830,7 @@ struct ConversationListView: View {
                 TicketRow(
                     item: item,
                     defaultSLAMinutes: env.settingsStore.data.defaultSLAMinutes,
+                    businessHours: env.settingsStore.data.slaBusinessHoursConfig,
                     searchQuery: searchQuery,
                     isSelectionMode: isSelectionMode,
                     isChecked: selectedTicketIds.contains(item.ticket.id),
@@ -1345,6 +1346,7 @@ struct ConversationListView: View {
             let fetched = (try? await env.ticketRepository.fetchTicketListItems(
                 slaBreachedOnly: true,
                 defaultSLAMinutes: defaultSLA,
+                businessHours: env.settingsStore.data.slaBusinessHoursConfig,
                 searchQuery: searchQuery,
                 filterSpec: specToRun,
                 limit: limit + 1,
@@ -1482,7 +1484,7 @@ struct ConversationListView: View {
             case .allTickets:
                 fetched = (try? await env.ticketRepository.fetchTicketListItems(defaultSLAMinutes: defaultSLA, searchQuery: searchQuery, filterSpec: spec, limit: pageSize + 1, offset: offset)) ?? []
             case .slaBreached:
-                fetched = (try? await env.ticketRepository.fetchTicketListItems(slaBreachedOnly: true, defaultSLAMinutes: defaultSLA, searchQuery: searchQuery, filterSpec: spec, limit: pageSize + 1, offset: offset)) ?? []
+                fetched = (try? await env.ticketRepository.fetchTicketListItems(slaBreachedOnly: true, defaultSLAMinutes: defaultSLA, businessHours: env.settingsStore.data.slaBusinessHoursConfig, searchQuery: searchQuery, filterSpec: spec, limit: pageSize + 1, offset: offset)) ?? []
             case .ticketStatus(let status):
                 fetched = (try? await env.ticketRepository.fetchTicketListItems(statusFilter: status, defaultSLAMinutes: defaultSLA, searchQuery: searchQuery, filterSpec: spec, limit: pageSize + 1, offset: offset)) ?? []
             case .urgentTickets:
@@ -1621,6 +1623,7 @@ private struct MailThreadRow: View {
 private struct TicketRow: View {
     let item: TicketListItem
     let defaultSLAMinutes: Int
+    let businessHours: SLABusinessHoursConfig
     let searchQuery: String
     let isSelectionMode: Bool
     let isChecked: Bool
@@ -1631,7 +1634,8 @@ private struct TicketRow: View {
             ticket: item.ticket,
             lastMessageDate: item.lastMessageDate,
             lastMessageIsOutgoing: item.lastMessageIsOutgoing,
-            defaultSLAMinutes: defaultSLAMinutes
+            defaultSLAMinutes: defaultSLAMinutes,
+            businessHours: businessHours
         )
 
         HStack(alignment: .top, spacing: 8) {

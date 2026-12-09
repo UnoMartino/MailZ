@@ -230,6 +230,12 @@ final class SyncCoordinator {
             updated.localRelativePath = relativePath
             updated.sizeBytes = Int64(partData.count)
             updated.downloadState = .downloaded
+            let fileURL = attachmentStorage.fileURL(forRelativePath: relativePath)
+            updated.extractedText = AttachmentTextExtractor.extractText(
+                from: fileURL,
+                mimeType: updated.mimeType,
+                filename: updated.filename
+            )
             try await mailRepository.updateAttachment(updated)
             await onDataChanged?([.thread, .inspector], [message.threadId])
             return updated

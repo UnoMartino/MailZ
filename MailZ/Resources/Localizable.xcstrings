@@ -48,6 +48,16 @@
         }
       }
     },
+    "%@ (%lld files)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (%2$lld files)"
+          }
+        }
+      }
+    },
     "%@ %@" : {
       "localizations" : {
         "en" : {
@@ -95,6 +105,9 @@
 
     },
     "%lld days" : {
+
+    },
+    "%lld downloaded" : {
 
     },
     "%lld drafts" : {
@@ -618,7 +631,13 @@
     "Active Database" : {
 
     },
+    "Active Database Profile" : {
+
+    },
     "Active database: mailz-demo.sqlite" : {
+
+    },
+    "Active Storage Overview" : {
 
     },
     "Add" : {
@@ -642,7 +661,13 @@
     "Add Condition" : {
 
     },
+    "Add Holiday" : {
+
+    },
     "Add Note" : {
+
+    },
+    "Add Polish Holidays (%lld)" : {
 
     },
     "Adds the sending account's email address to CC on outgoing mail. Returning echo copies with the same Message-ID are automatically deduplicated." : {
@@ -681,7 +706,16 @@
     "Attach an external conversation (e.g. vendor support, RMA, distributor) to this ticket without mixing customer replies." : {
 
     },
+    "Attach Files..." : {
+
+    },
     "Attachments (%lld)" : {
+
+    },
+    "Attachments by Account" : {
+
+    },
+    "Attachments Folder Size" : {
 
     },
     "attribution.outlook.cc" : {
@@ -849,6 +883,12 @@
     "Auto-CC: %@" : {
 
     },
+    "Auto-detect" : {
+
+    },
+    "Auto-link incoming threads matching a ticket Serial Number" : {
+
+    },
     "Automatic" : {
 
     },
@@ -876,6 +916,9 @@
     "Blue" : {
 
     },
+    "Calculating storage usage..." : {
+
+    },
     "Category" : {
 
     },
@@ -891,6 +934,18 @@
     "Clear" : {
 
     },
+    "Clear All Cached IMAP Attachments?" : {
+
+    },
+    "Clear All IMAP Cache" : {
+
+    },
+    "Clear IMAP Cache (30+ Days)" : {
+
+    },
+    "Clears only locally cached IMAP attachment files (they remain on your IMAP server and re-download automatically on demand). POP3 attachments are preserved." : {
+
+    },
     "Cmd+Shift+V plain paste · /shortcut template" : {
 
     },
@@ -904,6 +959,12 @@
 
     },
     "Command Palette" : {
+
+    },
+    "Compact Database (VACUUM)" : {
+
+    },
+    "Compacting truncates the WAL journal and reclaims free SQLite pages. Reindexing extracts searchable text (PDF, TXT, LOG, CSV, JSON) for existing downloaded attachments." : {
 
     },
     "Company" : {
@@ -1110,6 +1171,9 @@
     "Convert to Ticket automatically" : {
 
     },
+    "Count SLA elapsed time only during business hours" : {
+
+    },
     "Create colored SF Symbol labels for organizing tickets and email threads." : {
 
     },
@@ -1122,10 +1186,16 @@
     "Custom Attribution Template" : {
 
     },
+    "Custom Fields" : {
+
+    },
     "Custom label (e.g. Vendor, RMA, Logistics)" : {
 
     },
     "Dark Gray" : {
+
+    },
+    "Database & Search Index Maintenance" : {
 
     },
     "Decrease Font Size" : {
@@ -1257,6 +1327,9 @@
     "Discard Draft" : {
 
     },
+    "Dismiss" : {
+
+    },
     "Display Name" : {
 
     },
@@ -1302,6 +1375,12 @@
     "Enabled" : {
 
     },
+    "End" : {
+
+    },
+    "Enter %@ (empty -> XXX)..." : {
+
+    },
     "Expand all (%lld)" : {
 
     },
@@ -1314,6 +1393,9 @@
     "Export Conversation" : {
 
     },
+    "Export Full Backup (.zip)" : {
+
+    },
     "Export PDF / .eml..." : {
 
     },
@@ -1321,6 +1403,15 @@
 
     },
     "Export..." : {
+
+    },
+    "Exports a consistent SQLite database snapshot alongside the Attachments folder into a single .zip archive. Account passwords remain safely stored in macOS Keychain." : {
+
+    },
+    "Extract Serial Number, Part Number, RMA Number, and Customer from messages" : {
+
+    },
+    "Fill Template Variables" : {
 
     },
     "Filter" : {
@@ -1463,6 +1554,9 @@
     "From: %@" : {
 
     },
+    "Full Backup & Restore" : {
+
+    },
     "Full history" : {
 
     },
@@ -1502,6 +1596,12 @@
     "Highlight Color" : {
 
     },
+    "Holiday Date" : {
+
+    },
+    "Holidays (%lld)" : {
+
+    },
     "Host" : {
 
     },
@@ -1512,6 +1612,9 @@
 
     },
     "Icon (SF Symbol)" : {
+
+    },
+    "IMAP Attachment Cache" : {
 
     },
     "Import vCard (.vcf)..." : {
@@ -1539,6 +1642,9 @@
 
     },
     "Insert Link" : {
+
+    },
+    "Insert Template" : {
 
     },
     "Insert Variable" : {
@@ -1585,6 +1691,9 @@
 
     },
     "Line Spacing" : {
+
+    },
+    "Link (%@)" : {
 
     },
     "Link label" : {
@@ -1651,6 +1760,9 @@
 
     },
     "Loading older messages..." : {
+
+    },
+    "Local files for IMAP attachments will be removed to free disk space. You can re-download any attachment whenever needed." : {
 
     },
     "Location" : {
@@ -1764,6 +1876,9 @@
           }
         }
       }
+    },
+    "Missing Attachment?" : {
+
     },
     "Move to Folder" : {
 
@@ -2096,6 +2211,12 @@
     "Red" : {
 
     },
+    "Refresh Stats" : {
+
+    },
+    "Reindex Attachments" : {
+
+    },
     "Reload App & UI" : {
 
     },
@@ -2156,7 +2277,13 @@
     "Reset to Default (Aptos, 12 pt)" : {
 
     },
+    "Restore Backup (.zip)..." : {
+
+    },
     "Reveal" : {
+
+    },
+    "Reveal in Finder" : {
 
     },
     "Rule Details" : {
@@ -2178,6 +2305,12 @@
 
     },
     "Save as View in Sidebar" : {
+
+    },
+    "Save custom fields to ticket %@" : {
+
+    },
+    "Save Fields" : {
 
     },
     "Save View" : {
@@ -2232,6 +2365,9 @@
 
     },
     "Select an Automation Rule" : {
+
+    },
+    "Send Anyway" : {
 
     },
     "Send Error" : {
@@ -2621,6 +2757,9 @@
     "Single Reply active" : {
 
     },
+    "SLA Business Hours & Holidays" : {
+
+    },
     "SLA Response Target" : {
 
     },
@@ -2651,7 +2790,13 @@
     "Split into New Thread" : {
 
     },
+    "SQLite Database Size" : {
+
+    },
     "Standard Email Thread" : {
+
+    },
+    "Start" : {
 
     },
     "Status" : {
@@ -2661,6 +2806,9 @@
 
     },
     "Status & Helpdesk" : {
+
+    },
+    "Storage & Backup" : {
 
     },
     "Style" : {
@@ -2676,6 +2824,9 @@
 
     },
     "Suffix (Subject [TAG])" : {
+
+    },
+    "Suggested Links (SN match)" : {
 
     },
     "Support / Service Email Address" : {
@@ -2741,7 +2892,7 @@
     "Ticket Actions" : {
 
     },
-    "Ticket Reply Defaults" : {
+    "Ticket Reply & Linking Automation" : {
 
     },
     "ticket.priority.high" : {
@@ -2910,6 +3061,9 @@
     "Unflag %lld" : {
 
     },
+    "Unindexed Searchable Attachments" : {
+
+    },
     "Unlink Thread" : {
 
     },
@@ -2949,7 +3103,16 @@
     "Visual WYSIWYG Editor" : {
 
     },
+    "WAL Journal Size" : {
+
+    },
+    "Warn before sending when attachment is mentioned but missing" : {
+
+    },
     "When disabled, MailZ identifies threads via X-MailZ-Ticket-ID, In-Reply-To, References, and content heuristics without modifying the email subject." : {
+
+    },
+    "Workdays:" : {
 
     },
     "Wykryto zmiany w cytowanej historii" : {
@@ -2959,6 +3122,9 @@
 
     },
     "Yes" : {
+
+    },
+    "Your message mentions \"%@\" but no files are attached." : {
 
     }
   },

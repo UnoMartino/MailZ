@@ -117,6 +117,7 @@ nonisolated final class MessageIngestionService: Sendable {
             let attachmentId = UUID()
             var relativePath: String?
             var state: AttachmentDownloadState = .pending
+            var extractedText: String?
             if !parsedAttachment.data.isEmpty {
                 relativePath = try attachmentStorage.saveAttachmentData(
                     parsedAttachment.data,
@@ -126,6 +127,14 @@ nonisolated final class MessageIngestionService: Sendable {
                     filename: parsedAttachment.filename
                 )
                 state = .downloaded
+                if let relativePath {
+                    let fileURL = attachmentStorage.fileURL(forRelativePath: relativePath)
+                    extractedText = AttachmentTextExtractor.extractText(
+                        from: fileURL,
+                        mimeType: parsedAttachment.mimeType,
+                        filename: parsedAttachment.filename
+                    )
+                }
             }
             savedAttachments.append(Attachment(
                 id: attachmentId,
@@ -137,7 +146,8 @@ nonisolated final class MessageIngestionService: Sendable {
                 sizeBytes: Int64(parsedAttachment.data.count),
                 localRelativePath: relativePath,
                 imapPartSpecifier: parsedAttachment.partSpecifier,
-                downloadState: state
+                downloadState: state,
+                extractedText: extractedText
             ))
         }
 
@@ -222,6 +232,27 @@ nonisolated final class MessageIngestionService: Sendable {
             forceCreateFromRule: ruleOutput.shouldCreateTicket,
             rulePriority: ruleOutput.priority
         )
+
+        if ticket == nil && settings.autoLinkBySerialNumberEnabled && folder.role != .drafts && folder.role != .trash {
+            let attachmentTexts = savedAttachments.compactMap(\.extractedText).joined(separator: "\n")
+            let searchableText = [message.subject, message.bodyPlain, attachmentTexts].joined(separator: "\n")
+            let matchingTickets = (try? await ticketRepository.findTicketsMatchingSerialNumber(
+                in: searchableText,
+                excludingThreadId: thread.id
+            )) ?? []
+            if !matchingTickets.isEmpty {
+                let defaultLabel = settings.linkedThreadLabelPresets.first(where: {
+                    $0.caseInsensitiveCompare("RMA") == .orderedSame
+                }) ?? settings.linkedThreadLabelPresets.first ?? "RMA"
+                for targetTicket in matchingTickets {
+                    _ = try? await ticketWorkflow.linkThreadToTicket(
+                        ticketId: targetTicket.id,
+                        threadId: thread.id,
+                        label: defaultLabel
+                    )
+                }
+            }
+        }
 
         return IngestedMessageResult(
             message: message,

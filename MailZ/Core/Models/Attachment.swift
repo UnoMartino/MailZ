@@ -21,6 +21,7 @@ nonisolated struct Attachment: Identifiable, Codable, Hashable, Sendable, Fetcha
     var localRelativePath: String?
     var imapPartSpecifier: String?
     var downloadState: AttachmentDownloadState
+    var extractedText: String?
 
     init(
         id: UUID = UUID(),
@@ -32,7 +33,8 @@ nonisolated struct Attachment: Identifiable, Codable, Hashable, Sendable, Fetcha
         sizeBytes: Int64 = 0,
         localRelativePath: String? = nil,
         imapPartSpecifier: String? = nil,
-        downloadState: AttachmentDownloadState = .pending
+        downloadState: AttachmentDownloadState = .pending,
+        extractedText: String? = nil
     ) {
         self.id = id
         self.messageId = messageId
@@ -44,6 +46,7 @@ nonisolated struct Attachment: Identifiable, Codable, Hashable, Sendable, Fetcha
         self.localRelativePath = localRelativePath
         self.imapPartSpecifier = imapPartSpecifier
         self.downloadState = downloadState
+        self.extractedText = extractedText
     }
 
     static func normalizeContentId(_ raw: String?) -> String? {

@@ -126,6 +126,8 @@ nonisolated final class TicketWorkflowService: Sendable {
             requesterEmail = requesterMessage?.fromEmail ?? account.emailAddress
         }
 
+        let extracted = TicketCustomFieldsExtractor.extract(from: initialMessages, fallbackSubject: thread.displaySubject)
+
         let ticket = Ticket(
             displayCode: displayCode,
             sequenceNumber: sequence,
@@ -138,7 +140,11 @@ nonisolated final class TicketWorkflowService: Sendable {
             requesterEmail: requesterEmail,
             createdAt: requesterMessage?.date ?? Date(),
             updatedAt: thread.lastMessageAt,
-            closedAt: nil
+            closedAt: nil,
+            serialNumber: extracted.serialNumber,
+            partNumber: extracted.partNumber,
+            customerName: extracted.customerName ?? requesterName,
+            rmaNumber: extracted.rmaNumber
         )
         try await ticketRepository.createTicketWithLink(
             ticket,
@@ -236,5 +242,21 @@ nonisolated final class TicketWorkflowService: Sendable {
             ticket.updatedAt = Date()
             try await ticketRepository.saveTicket(ticket)
         }
+    }
+
+    func updateCustomFields(
+        ticketId: UUID,
+        serialNumber: String?,
+        partNumber: String?,
+        customerName: String?,
+        rmaNumber: String?
+    ) async throws -> Ticket? {
+        try await ticketRepository.updateCustomFields(
+            ticketId: ticketId,
+            serialNumber: serialNumber,
+            partNumber: partNumber,
+            customerName: customerName,
+            rmaNumber: rmaNumber
+        )
     }
 }

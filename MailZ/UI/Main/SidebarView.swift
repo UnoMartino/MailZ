@@ -362,7 +362,8 @@ struct SidebarView: View {
         let newContactCount = (try? await env.contactRepository.fetchCount()) ?? 0
         let newLabelSummaries = (try? await env.labelRepository.fetchLabelCounts()) ?? []
         let newTicketCounts = (try? await env.ticketRepository.fetchCounts(
-            defaultSLAMinutes: env.settingsStore.data.defaultSLAMinutes
+            defaultSLAMinutes: env.settingsStore.data.defaultSLAMinutes,
+            businessHours: env.settingsStore.data.slaBusinessHoursConfig
         )) ?? TicketCounts()
         let rawFilters = (try? await env.savedFilterRepository.fetchAll()) ?? []
         var newSavedFilters: [SavedFilterCount] = []

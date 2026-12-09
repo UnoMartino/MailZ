@@ -237,6 +237,12 @@ struct SingleMessageWindowView: View {
                                 }
                                 .padding(6)
                                 .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+                                .onDrag {
+                                    if let dragURL = env.attachmentStorage.dragFileURL(for: att) {
+                                        return NSItemProvider(contentsOf: dragURL) ?? NSItemProvider()
+                                    }
+                                    return NSItemProvider()
+                                }
                             }
 
                             Divider()

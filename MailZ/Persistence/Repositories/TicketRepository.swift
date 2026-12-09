@@ -36,6 +36,7 @@ nonisolated final class TicketRepository: Sendable {
         urgentOrHighOnly: Bool = false,
         slaBreachedOnly: Bool = false,
         defaultSLAMinutes: Int = 180,
+        businessHours: SLABusinessHoursConfig? = nil,
         searchQuery: String = "",
         filterSpec: ConversationFilterSpec? = nil,
         limit: Int = 100,
@@ -84,16 +85,31 @@ nonisolated final class TicketRepository: Sendable {
                         (tk.rowid IN (SELECT rowid FROM tickets_fts WHERE tickets_fts MATCH ?)
                          OR EXISTS (
                              SELECT 1 FROM messages m
-                             JOIN messages_fts fts ON fts.rowid = m.rowid
-                             WHERE m.threadId = tk.threadId AND m.isDeduplicatedEcho = 0 AND messages_fts MATCH ?
+                             WHERE m.threadId = tk.threadId AND m.isDeduplicatedEcho = 0
+                               AND (m.rowid IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)
+                                    OR EXISTS (
+                                        SELECT 1 FROM attachments att
+                                        JOIN attachments_fts afts ON afts.rowid = att.rowid
+                                        WHERE att.messageId = m.id AND attachments_fts MATCH ?
+                                    ))
+                         )
+                         OR EXISTS (
+                             SELECT 1 FROM ticket_linked_threads tlt
+                             JOIN messages m ON m.threadId = tlt.threadId
+                             WHERE tlt.ticketId = tk.id AND m.isDeduplicatedEcho = 0
+                               AND (m.rowid IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)
+                                    OR EXISTS (
+                                        SELECT 1 FROM attachments att
+                                        JOIN attachments_fts afts ON afts.rowid = att.rowid
+                                        WHERE att.messageId = m.id AND attachments_fts MATCH ?
+                                    ))
                          ))
                         """)
-                    arguments.append(ftsQuery)
-                    arguments.append(ftsQuery)
+                    arguments.append(contentsOf: [ftsQuery, ftsQuery, ftsQuery, ftsQuery, ftsQuery])
                 } else {
                     let pattern = "%\(trimmed)%"
-                    conditions.append("(tk.displayCode LIKE ? OR tk.subject LIKE ? OR tk.requesterName LIKE ? OR tk.requesterEmail LIKE ? OR t.snippet LIKE ?)")
-                    for _ in 0..<5 { arguments.append(pattern) }
+                    conditions.append("(tk.displayCode LIKE ? OR tk.subject LIKE ? OR tk.requesterName LIKE ? OR tk.requesterEmail LIKE ? OR tk.serialNumber LIKE ? OR tk.partNumber LIKE ? OR tk.customerName LIKE ? OR tk.rmaNumber LIKE ? OR t.snippet LIKE ?)")
+                    for _ in 0..<9 { arguments.append(pattern) }
                 }
             }
 
@@ -159,7 +175,8 @@ nonisolated final class TicketRepository: Sendable {
                     ticket: item.ticket,
                     lastMessageDate: item.lastMessageDate,
                     lastMessageIsOutgoing: item.lastMessageIsOutgoing,
-                    defaultSLAMinutes: defaultSLAMinutes
+                    defaultSLAMinutes: defaultSLAMinutes,
+                    businessHours: businessHours
                 ).state == .breached
             }
             guard safeOffset < breached.count else { return [] }
@@ -169,7 +186,10 @@ nonisolated final class TicketRepository: Sendable {
         return items
     }
 
-    func fetchCounts(defaultSLAMinutes: Int = 180) async throws -> TicketCounts {
+    func fetchCounts(
+        defaultSLAMinutes: Int = 180,
+        businessHours: SLABusinessHoursConfig? = nil
+    ) async throws -> TicketCounts {
         let now = Date()
         return try await dbManager.read { db in
             var counts = TicketCounts()
@@ -212,7 +232,12 @@ nonisolated final class TicketRepository: Sendable {
                 let customThreshold: Int? = row["slaThresholdMinutes"]
                 let threshold = max(15, customThreshold ?? defaultSLAMinutes)
                 let lastMessageAt: Date = row["lastMessageAt"]
-                let elapsedMinutes = max(0, Int(now.timeIntervalSince(lastMessageAt) / 60.0))
+                let elapsedMinutes: Int
+                if let businessHours, businessHours.enabled {
+                    elapsedMinutes = TicketSLAEvaluator.elapsedBusinessMinutes(from: lastMessageAt, to: now, config: businessHours)
+                } else {
+                    elapsedMinutes = max(0, Int(now.timeIntervalSince(lastMessageAt) / 60.0))
+                }
                 if elapsedMinutes >= threshold {
                     counts.slaBreached += 1
                 }
@@ -435,6 +460,105 @@ nonisolated final class TicketRepository: Sendable {
     func unlinkThread(linkId: UUID) async throws {
         try await dbManager.write { db in
             _ = try TicketLinkedThread.deleteOne(db, key: linkId)
+        }
+    }
+
+    func updateCustomFields(
+        ticketId: UUID,
+        serialNumber: String?,
+        partNumber: String?,
+        customerName: String?,
+        rmaNumber: String?
+    ) async throws -> Ticket? {
+        func normalizeOptional(_ val: String?) -> String? {
+            let trimmed = val?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return trimmed.isEmpty ? nil : trimmed
+        }
+        let sn = normalizeOptional(serialNumber)
+        let pn = normalizeOptional(partNumber)
+        let cust = normalizeOptional(customerName)
+        let rma = normalizeOptional(rmaNumber)
+        return try await dbManager.write { db in
+            guard var ticket = try Ticket.fetchOne(db, key: ticketId) else { return nil }
+            ticket.serialNumber = sn
+            ticket.partNumber = pn
+            ticket.customerName = cust
+            ticket.rmaNumber = rma
+            ticket.updatedAt = Date()
+            try ticket.save(db)
+            return ticket
+        }
+    }
+
+    func fetchSerialNumberLinkSuggestions(for ticket: Ticket, limit: Int = 8) async throws -> [EmailThread] {
+        let sn = ticket.serialNumber?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard sn.count >= 4 else { return [] }
+        let pattern = "%\(sn.lowercased())%"
+        let safeLimit = max(1, limit)
+        return try await dbManager.read { db in
+            let sql = """
+                SELECT t.*
+                FROM threads t
+                WHERE t.id != ?
+                  AND NOT EXISTS (
+                      SELECT 1 FROM ticket_linked_threads l
+                      WHERE l.ticketId = ? AND l.threadId = t.id
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1 FROM ticket_dismissed_link_suggestions d
+                      WHERE d.ticketId = ? AND d.threadId = t.id
+                  )
+                  AND EXISTS (
+                      SELECT 1 FROM messages m
+                      WHERE m.threadId = t.id AND m.isDeduplicatedEcho = 0
+                        AND (
+                            LOWER(m.subject) LIKE ?
+                            OR LOWER(m.bodyPlain) LIKE ?
+                            OR LOWER(COALESCE(m.bodyHTML, '')) LIKE ?
+                            OR EXISTS (
+                                SELECT 1 FROM attachments att
+                                WHERE att.messageId = m.id
+                                  AND LOWER(COALESCE(att.extractedText, '')) LIKE ?
+                            )
+                        )
+                  )
+                ORDER BY t.lastMessageAt DESC
+                LIMIT ?
+                """
+            return try EmailThread.fetchAll(
+                db,
+                sql: sql,
+                arguments: [ticket.threadId, ticket.id, ticket.id, pattern, pattern, pattern, pattern, safeLimit]
+            )
+        }
+    }
+
+    func dismissLinkSuggestion(ticketId: UUID, threadId: UUID) async throws {
+        try await dbManager.write { db in
+            try db.execute(
+                sql: """
+                    INSERT OR IGNORE INTO ticket_dismissed_link_suggestions (ticketId, threadId)
+                    VALUES (?, ?)
+                    """,
+                arguments: [ticketId, threadId]
+            )
+        }
+    }
+
+    func findTicketsMatchingSerialNumber(in text: String, excludingThreadId: UUID) async throws -> [Ticket] {
+        let lowerText = text.lowercased()
+        guard !lowerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
+        let candidates = try await dbManager.read { db in
+            try Ticket
+                .filter(Column("threadId") != excludingThreadId && Column("status") != TicketStatus.closed.rawValue && Column("serialNumber") != nil)
+                .order(Column("updatedAt").desc)
+                .fetchAll(db)
+        }
+        return candidates.filter { tk in
+            guard let sn = tk.serialNumber?.trimmingCharacters(in: .whitespacesAndNewlines), sn.count >= 4 else {
+                return false
+            }
+            return lowerText.contains(sn.lowercased())
         }
     }
 }
