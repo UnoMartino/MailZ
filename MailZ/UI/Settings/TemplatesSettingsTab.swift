@@ -33,6 +33,8 @@ struct TemplatesSettingsTab: View {
                             Task { await createTemplate() }
                         } label: {
                             Image(systemName: "plus")
+                                .font(.system(size: 12, weight: .medium))
+                                .frame(width: 14, height: 14)
                         }
                         .controlSize(.small)
                         Button {
@@ -45,6 +47,8 @@ struct TemplatesSettingsTab: View {
                             }
                         } label: {
                             Image(systemName: "minus")
+                                .font(.system(size: 12, weight: .medium))
+                                .frame(width: 14, height: 14)
                         }
                         .controlSize(.small)
                         .disabled(selectedId == nil)

@@ -190,6 +190,8 @@ final class AppEnvironment {
 
     private(set) var activeDatabaseProfile: DatabaseProfile
     private(set) var isSwitchingDatabase: Bool = false
+    private(set) var isReloadingApp: Bool = false
+    var uiReloadToken: UUID = UUID()
 
     var isDemoMode: Bool { activeDatabaseProfile == .demo }
     var activeDatabaseFilename: String { activeDatabaseProfile.databaseFilename }
@@ -488,6 +490,44 @@ final class AppEnvironment {
 
     func setDemoMode(_ enabled: Bool) async {
         await switchDatabase(to: enabled ? .demo : .production, forceResetDemo: false)
+    }
+
+    func reloadApplication() async {
+        guard !isReloadingApp && !isSwitchingDatabase else { return }
+        isReloadingApp = true
+        defer { isReloadingApp = false }
+
+        syncCoordinator.stopAll()
+        pendingUndoSend?.timerTask?.cancel()
+        pendingUndoSend = nil
+
+        ThreadSnapshotCache.shared.invalidateAll()
+        MessageHeightCache.shared.clear()
+        MessageWebView.clearCaches()
+
+        databaseManager.close()
+        let newStack = Self.makeStack(
+            profile: activeDatabaseProfile,
+            keychainService: keychainService,
+            settingsStore: settingsStore
+        )
+        applyStack(newStack)
+
+        if activeDatabaseProfile == .demo {
+            try? await demoDataSeeder.seedIfEmpty(settings: settingsStore.data)
+        }
+        try? await accountRepository.cleanupAndNormalizeFolders()
+        await syncCoordinator.configureSchedulers()
+        await refreshDockBadge()
+
+        uiReloadToken = UUID()
+        triggerRefresh(.all)
+        statusBannerMessage = "Przeładowano interfejs i logikę aplikacji."
+
+        Task { @MainActor [weak self] in
+            await self?.syncCoordinator.syncAllAccounts()
+            await self?.refreshDockBadge()
+        }
     }
 
     private func switchDatabase(to targetProfile: DatabaseProfile, forceResetDemo: Bool) async {

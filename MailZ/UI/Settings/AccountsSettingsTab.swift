@@ -74,6 +74,8 @@ struct AccountsSettingsTab: View {
                             editorTarget = .new
                         } label: {
                             Image(systemName: "plus")
+                                .font(.system(size: 12, weight: .medium))
+                                .frame(width: 14, height: 14)
                         }
                         .controlSize(.small)
                         .help("Add Account")
@@ -84,6 +86,8 @@ struct AccountsSettingsTab: View {
                             }
                         } label: {
                             Image(systemName: "minus")
+                                .font(.system(size: 12, weight: .medium))
+                                .frame(width: 14, height: 14)
                         }
                         .controlSize(.small)
                         .disabled(selectedAccountId == nil)

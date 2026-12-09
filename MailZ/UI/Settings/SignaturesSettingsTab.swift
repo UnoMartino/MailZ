@@ -64,6 +64,8 @@ struct SignaturesSettingsTab: View {
                             Task { await createNewSignature() }
                         } label: {
                             Image(systemName: "plus")
+                                .font(.system(size: 12, weight: .medium))
+                                .frame(width: 14, height: 14)
                         }
                         .controlSize(.small)
                         Button {
@@ -76,6 +78,8 @@ struct SignaturesSettingsTab: View {
                             }
                         } label: {
                             Image(systemName: "minus")
+                                .font(.system(size: 12, weight: .medium))
+                                .frame(width: 14, height: 14)
                         }
                         .controlSize(.small)
                         .disabled(selectedSignatureId == nil)

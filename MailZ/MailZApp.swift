@@ -34,6 +34,7 @@ struct MailZApp: App {
 
         WindowGroup {
             MainSplitView()
+                .id(appEnvironment.uiReloadToken)
                 .environment(appEnvironment)
                 .modifier(AppLocaleModifier(language: language))
                 .frame(minWidth: 960, minHeight: 620)

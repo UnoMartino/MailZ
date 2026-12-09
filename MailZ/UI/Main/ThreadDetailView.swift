@@ -1723,12 +1723,17 @@ struct ThreadDetailView: View {
 }
 
 @MainActor
-private final class MessageHeightCache {
+final class MessageHeightCache {
     static let shared = MessageHeightCache()
 
     private var heights: [String: CGFloat] = [:]
     private var order: [String] = []
     private let capacity = 500
+
+    func clear() {
+        heights.removeAll()
+        order.removeAll()
+    }
 
     func height(for key: String, default fallback: CGFloat) -> CGFloat {
         heights[key] ?? fallback

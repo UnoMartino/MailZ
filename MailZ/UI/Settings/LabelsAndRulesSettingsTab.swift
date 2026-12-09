@@ -66,6 +66,8 @@ struct LabelsAndRulesSettingsTab: View {
                         Task { await createLabel() }
                     } label: {
                         Image(systemName: "plus")
+                            .font(.system(size: 12, weight: .medium))
+                            .frame(width: 14, height: 14)
                     }
                     .controlSize(.small)
                     Button {
@@ -78,6 +80,8 @@ struct LabelsAndRulesSettingsTab: View {
                         }
                     } label: {
                         Image(systemName: "minus")
+                            .font(.system(size: 12, weight: .medium))
+                            .frame(width: 14, height: 14)
                     }
                     .controlSize(.small)
                     .disabled(selectedLabelId == nil)
@@ -180,6 +184,8 @@ struct LabelsAndRulesSettingsTab: View {
                         Task { await createRule() }
                     } label: {
                         Image(systemName: "plus")
+                            .font(.system(size: 12, weight: .medium))
+                            .frame(width: 14, height: 14)
                     }
                     .controlSize(.small)
                     Button {
@@ -192,6 +198,8 @@ struct LabelsAndRulesSettingsTab: View {
                         }
                     } label: {
                         Image(systemName: "minus")
+                            .font(.system(size: 12, weight: .medium))
+                            .frame(width: 14, height: 14)
                     }
                     .controlSize(.small)
                     .disabled(selectedRuleId == nil)

@@ -35,6 +35,15 @@ struct AppCommands: Commands {
             .keyboardShortcut("k", modifiers: .command)
         }
 
+        CommandGroup(after: .toolbar) {
+            Divider()
+            Button("Reload App & UI") {
+                Task { await env.reloadApplication() }
+            }
+            .keyboardShortcut("r", modifiers: [.command, .shift])
+            .disabled(env.isReloadingApp || env.isSwitchingDatabase)
+        }
+
         CommandMenu("Message") {
             Button("action.reply") {
                 openComposerForSelection(mode: .reply)
@@ -95,18 +104,20 @@ struct AppCommands: Commands {
             .disabled(env.isApplyingRules)
         }
 
-        CommandMenu("Helpdesk Demo") {
-            Button("action.load_demo") {
-                Task { await env.loadDemoWorkspace() }
-            }
-            Button("demo.simulate.client_reopen") {
-                Task { await env.runDemoClientReopen() }
-            }
-            Button("demo.simulate.external_client") {
-                Task { await env.runDemoExternalClientSync() }
-            }
-            Button("demo.simulate.auto_cc_echo") {
-                Task { await env.runDemoAutoCCEcho() }
+        if env.isDemoMode {
+            CommandMenu("Helpdesk Demo") {
+                Button("action.load_demo") {
+                    Task { await env.loadDemoWorkspace() }
+                }
+                Button("demo.simulate.client_reopen") {
+                    Task { await env.runDemoClientReopen() }
+                }
+                Button("demo.simulate.external_client") {
+                    Task { await env.runDemoExternalClientSync() }
+                }
+                Button("demo.simulate.auto_cc_echo") {
+                    Task { await env.runDemoAutoCCEcho() }
+                }
             }
         }
     }

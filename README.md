@@ -61,7 +61,7 @@
 ### Contacts, Notifications & Localization
 - **Contacts Directory**: Manage contacts with search and vCard export/serialization.
 - **Notifications & Dock Badge**: System notifications via `UNUserNotificationCenter` that automatically clear once a message is read, plus optional unread count badge on the Dock icon.
-- **Command Palette & Multi-Language UI**: Quick navigation and actions via `Cmd+K`, plus an in-app language switcher (`System Default`, `Polski`, `English`) in Settings.
+- **Command Palette, Full Reload & Multi-Language UI**: Quick navigation and actions via `Cmd+K`, full UI/cache/database stack reload via **View -> Reload App & UI** (`Cmd+Shift+R`), contextual **Helpdesk Demo** menu shown only when Demo Mode is active, and an in-app language switcher (`System Default`, `Polski`, `English`) in Settings.
 
 ---
 

@@ -101,7 +101,6 @@ struct FilterBuilderSheet: View {
                         sortAscending: false
                     )
                 }
-                .controlSize(.small)
 
                 Button("action.cancel") {
                     dismiss()

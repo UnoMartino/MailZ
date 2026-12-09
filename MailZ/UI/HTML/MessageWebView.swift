@@ -30,6 +30,10 @@ private nonisolated final class CIDDataCache: @unchecked Sendable {
         cache.setObject(loaded as NSData, forKey: key, cost: loaded.count)
         return loaded
     }
+
+    func clear() {
+        cache.removeAllObjects()
+    }
 }
 
 final class CIDSchemeHandler: NSObject, WKURLSchemeHandler {
@@ -205,6 +209,17 @@ private final class MessageWebViewPool {
         if pool.count < maxPoolSize {
             pool.append(webView)
         }
+    }
+
+    func clear() {
+        for webView in pool {
+            webView.stopLoading()
+            webView.navigationDelegate = nil
+            webView.messageHandlerProxy?.target = nil
+            webView.cidHandler?.attachmentsByCID = [:]
+            webView.configuration.userContentController.removeAllContentRuleLists()
+        }
+        pool.removeAll()
     }
 
     private func makeFreshWebView() -> PassThroughWKWebView {
@@ -984,6 +999,12 @@ struct MessageWebView: NSViewRepresentable {
 
     static func containsRemoteImageReferences(in html: String) -> Bool {
         MessageHTMLRenderer.containsRemoteImageReferences(in: html)
+    }
+
+    @MainActor
+    static func clearCaches() {
+        MessageWebViewPool.shared.clear()
+        CIDDataCache.shared.clear()
     }
 
     func makeCoordinator() -> Coordinator {
