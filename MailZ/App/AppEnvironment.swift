@@ -170,6 +170,7 @@ final class AppEnvironment {
     let keychainService: KeychainService
     let settingsStore: SettingsStore
     let notificationService: NotificationService
+    let rmaBridge: RMABridgeClient
 
     private(set) var databaseManager: DatabaseManager
     private(set) var attachmentStorage: AttachmentStorage
@@ -232,6 +233,9 @@ final class AppEnvironment {
 
     // Undo Send queue
     var pendingUndoSend: PendingUndoSend?
+    var pendingQuickReplyAttachmentURLs: [URL] = []
+    var activeExcelTrackingNumber: String = ""
+    @ObservationIgnored var rmaBridgeRecordsCache: [UUID: [RMABridgeRecord]] = [:]
 
     @ObservationIgnored private var hasBootstrapped: Bool = false
     @ObservationIgnored private var wakeObserver: (any NSObjectProtocol)?
@@ -246,6 +250,7 @@ final class AppEnvironment {
         self.keychainService = kc
         self.settingsStore = settings
         self.notificationService = notifications
+        self.rmaBridge = RMABridgeClient(keychainService: kc)
         self.activeDatabaseProfile = initialProfile
 
         self.databaseManager = stack.databaseManager

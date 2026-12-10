@@ -331,6 +331,14 @@ struct QuickReplyBarView: View {
         .onChange(of: rebuildHistory) { _, newValue in
             if newValue { includeFullThreadHistory = false }
         }
+        .onChange(of: env.pendingQuickReplyAttachmentURLs) { _, urls in
+            guard !urls.isEmpty else { return }
+            isExpanded = true
+            for url in urls {
+                addAttachment(from: url)
+            }
+            env.pendingQuickReplyAttachmentURLs.removeAll()
+        }
     }
 
     private var attachmentsStrip: some View {
@@ -597,7 +605,8 @@ struct QuickReplyBarView: View {
             serialNumber: current?.serialNumber ?? "",
             partNumber: current?.partNumber ?? "",
             customerName: current?.customerName ?? "",
-            rmaNumber: current?.rmaNumber ?? ""
+            rmaNumber: current?.rmaNumber ?? "",
+            trackingNumber: env.activeExcelTrackingNumber
         )
     }
 

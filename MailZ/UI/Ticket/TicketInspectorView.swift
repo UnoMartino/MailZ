@@ -53,6 +53,13 @@ struct TicketInspectorView: View {
                     controlsSection(ticket)
                     Divider()
                     customFieldsSection(ticket)
+                    if env.settingsStore.data.rmaBridgeEnabled {
+                        Divider()
+                        RMABridgeInspectorSection(
+                            ticket: ticket,
+                            notes: notes.filter { $0.ticketId == ticket.id }
+                        )
+                    }
                     Divider()
                     slaSection(ticket)
                     Divider()
@@ -150,6 +157,7 @@ struct TicketInspectorView: View {
             editingNoteBody = ""
             renamingLinkId = nil
             renamingLinkLabel = ""
+            notes = []
         }
     }
 
@@ -536,7 +544,11 @@ struct TicketInspectorView: View {
                 Button {
                     Task {
                         let msgs = (try? await env.mailRepository.fetchMessages(threadId: ticket.threadId)) ?? []
-                        let extracted = TicketCustomFieldsExtractor.extract(from: msgs, fallbackSubject: ticket.subject)
+                        let notesText = notes.map(\.body).joined(separator: "\n")
+                        let extracted = TicketCustomFieldsExtractor.extract(
+                            from: msgs,
+                            fallbackSubject: "\(ticket.subject)\n\(notesText)"
+                        )
                         if let sn = extracted.serialNumber, customSerialNumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             customSerialNumber = sn
                         }

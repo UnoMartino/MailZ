@@ -908,7 +908,7 @@ nonisolated enum MessageHTMLRenderer {
             height: auto !important;
             min-height: 0 !important;
             font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Helvetica, Arial, sans-serif;
-            font-size: 13.5px;
+            font-size: 12pt;
             line-height: 1.5;
             word-wrap: break-word;
             overflow-wrap: anywhere;

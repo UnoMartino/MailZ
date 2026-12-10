@@ -1296,7 +1296,8 @@ struct ComposerWindowView: View {
             serialNumber: ticket?.serialNumber ?? "",
             partNumber: ticket?.partNumber ?? "",
             customerName: ticket?.customerName ?? "",
-            rmaNumber: ticket?.rmaNumber ?? ""
+            rmaNumber: ticket?.rmaNumber ?? "",
+            trackingNumber: env.activeExcelTrackingNumber
         )
     }
 
@@ -1402,12 +1403,7 @@ struct ComposerWindowView: View {
 
         let latestContent = await editorController.requestCurrentContent()
         let rawHTML = latestContent.html.isEmpty ? currentHTMLOutput : latestContent.html
-        let finalHTML: String
-        if !rawHTML.contains("id=\"mailz-body\"") && !rawHTML.contains("font-family:") {
-            finalHTML = "<div style=\"\(env.settingsStore.data.editorBodyInlineStyle)\">\(rawHTML)</div>"
-        } else {
-            finalHTML = rawHTML
-        }
+        let finalHTML = "<div style=\"\(env.settingsStore.data.editorBodyInlineStyle)\">\(rawHTML)</div>"
         let finalPlain = latestContent.plain.isEmpty ? MIMEParser.stripHTMLTags(finalHTML) : latestContent.plain
 
         var refs = referenceMessage?.references ?? []

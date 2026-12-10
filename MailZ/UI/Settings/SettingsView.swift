@@ -58,6 +58,12 @@ struct SettingsView: View {
                 .tabItem {
                     Label("Storage & Backup", systemImage: "externaldrive")
                 }
+
+            RMABridgeSettingsTab()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .tabItem {
+                    Label("RMA Bridge", systemImage: "tablecells.badge.ellipsis")
+                }
         }
         .frame(width: 980, height: 670)
         .environment(env)

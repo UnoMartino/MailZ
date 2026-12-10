@@ -15,6 +15,7 @@ nonisolated struct TemplateContext: Sendable {
     var partNumber: String = ""
     var customerName: String = ""
     var rmaNumber: String = ""
+    var trackingNumber: String = ""
 }
 
 nonisolated enum TemplateRenderer {
@@ -37,7 +38,8 @@ nonisolated enum TemplateRenderer {
         "{{serial_number}}",
         "{{part_number}}",
         "{{customer}}",
-        "{{rma_number}}"
+        "{{rma_number}}",
+        "{{tracking_number}}"
     ]
 
     static func renderHTML(_ templateHTML: String, context: TemplateContext) -> String {
@@ -122,7 +124,9 @@ nonisolated enum TemplateRenderer {
             "{{rma_number}}": context.rmaNumber,
             "{{rma}}": context.rmaNumber,
             "{{custom.rma_number}}": context.rmaNumber,
-            "{{custom.rma}}": context.rmaNumber
+            "{{custom.rma}}": context.rmaNumber,
+            "{{tracking_number}}": context.trackingNumber,
+            "{{tracking}}": context.trackingNumber
         ]
     }
 }

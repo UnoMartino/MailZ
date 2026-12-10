@@ -54,40 +54,50 @@ nonisolated final class KeychainService: Sendable {
     }
 
     func savePassword(_ password: String, accountId: UUID, kind: KeychainCredentialKind) throws {
-        guard let data = password.data(using: .utf8) else {
-            logger.error("Failed to encode password for kind=\(kind.rawValue, privacy: .public)")
-            throw KeychainError.encodingFailed
-        }
-        let key = accountKey(accountId: accountId, kind: kind)
-
-        do {
-            try writeItem(data: data, accountKey: key, useDataProtection: true)
-            logger.debug("Saved credential kind=\(kind.rawValue, privacy: .public) in dataProtection keychain")
-        } catch KeychainError.unexpectedStatus(errSecMissingEntitlement) {
-            logger.warning("Data Protection Keychain missing entitlement on save kind=\(kind.rawValue, privacy: .public); falling back to legacy keychain")
-            try writeItem(data: data, accountKey: key, useDataProtection: false)
-        } catch let KeychainError.unexpectedStatus(status) {
-            logger.error("Failed to save credential kind=\(kind.rawValue, privacy: .public) store=dataProtection status=\(status)")
-            throw KeychainError.unexpectedStatus(status)
-        }
-
-        cache.withLock { $0[key] = password }
+        try saveSecret(password, key: accountKey(accountId: accountId, kind: kind))
     }
 
     func loadPassword(accountId: UUID, kind: KeychainCredentialKind) throws -> String? {
-        let key = accountKey(accountId: accountId, kind: kind)
+        try loadSecret(key: accountKey(accountId: accountId, kind: kind))
+    }
+
+    func deletePassword(accountId: UUID, kind: KeychainCredentialKind) throws {
+        try deleteSecret(key: accountKey(accountId: accountId, kind: kind))
+    }
+
+    func saveSecret(_ secret: String, key: String) throws {
+        guard let data = secret.data(using: .utf8) else {
+            logger.error("Failed to encode secret for key=\(key, privacy: .public)")
+            throw KeychainError.encodingFailed
+        }
+
+        do {
+            try writeItem(data: data, accountKey: key, useDataProtection: true)
+            logger.debug("Saved secret key=\(key, privacy: .public) in dataProtection keychain")
+        } catch KeychainError.unexpectedStatus(errSecMissingEntitlement) {
+            logger.warning("Data Protection Keychain missing entitlement on save key=\(key, privacy: .public); falling back to legacy keychain")
+            try writeItem(data: data, accountKey: key, useDataProtection: false)
+        } catch let KeychainError.unexpectedStatus(status) {
+            logger.error("Failed to save secret key=\(key, privacy: .public) store=dataProtection status=\(status)")
+            throw KeychainError.unexpectedStatus(status)
+        }
+
+        cache.withLock { $0[key] = secret }
+    }
+
+    func loadSecret(key: String) throws -> String? {
         if let cached = cache.withLock({ $0[key] }) {
             return cached
         }
 
         do {
-            if let password = try readItem(accountKey: key, useDataProtection: true) {
-                cache.withLock { $0[key] = password }
-                logger.debug("Loaded credential kind=\(kind.rawValue, privacy: .public) store=dataProtection")
-                return password
+            if let secret = try readItem(accountKey: key, useDataProtection: true) {
+                cache.withLock { $0[key] = secret }
+                logger.debug("Loaded secret key=\(key, privacy: .public) store=dataProtection")
+                return secret
             }
         } catch KeychainError.unexpectedStatus(errSecMissingEntitlement) {
-            logger.warning("Data Protection Keychain missing entitlement on load kind=\(kind.rawValue, privacy: .public); reading legacy keychain")
+            logger.warning("Data Protection Keychain missing entitlement on load key=\(key, privacy: .public); reading legacy keychain")
             do {
                 if let legacy = try readItem(accountKey: key, useDataProtection: false) {
                     cache.withLock { $0[key] = legacy }
@@ -95,48 +105,47 @@ nonisolated final class KeychainService: Sendable {
                 }
                 return nil
             } catch let KeychainError.unexpectedStatus(status) {
-                logger.error("Failed to read credential kind=\(kind.rawValue, privacy: .public) store=legacy status=\(status)")
+                logger.error("Failed to read secret key=\(key, privacy: .public) store=legacy status=\(status)")
                 throw KeychainError.unexpectedStatus(status)
             }
         } catch let KeychainError.unexpectedStatus(status) {
-            logger.error("Failed to read credential kind=\(kind.rawValue, privacy: .public) store=dataProtection status=\(status)")
+            logger.error("Failed to read secret key=\(key, privacy: .public) store=dataProtection status=\(status)")
             throw KeychainError.unexpectedStatus(status)
         }
 
         // One-time migration from legacy login keychain into Data Protection Keychain
         do {
-            if let legacyPassword = try readItem(accountKey: key, useDataProtection: false) {
-                if let data = legacyPassword.data(using: .utf8) {
+            if let legacySecret = try readItem(accountKey: key, useDataProtection: false) {
+                if let data = legacySecret.data(using: .utf8) {
                     do {
                         try writeItem(data: data, accountKey: key, useDataProtection: true)
-                        logger.info("Migrated credential kind=\(kind.rawValue, privacy: .public) from legacy to dataProtection keychain")
+                        logger.info("Migrated secret key=\(key, privacy: .public) from legacy to dataProtection keychain")
                     } catch let KeychainError.unexpectedStatus(status) {
-                        logger.warning("Best-effort migration failed kind=\(kind.rawValue, privacy: .public) status=\(status)")
+                        logger.warning("Best-effort migration failed key=\(key, privacy: .public) status=\(status)")
                     } catch {
-                        logger.warning("Best-effort migration failed kind=\(kind.rawValue, privacy: .public)")
+                        logger.warning("Best-effort migration failed key=\(key, privacy: .public)")
                     }
                 }
-                cache.withLock { $0[key] = legacyPassword }
-                return legacyPassword
+                cache.withLock { $0[key] = legacySecret }
+                return legacySecret
             }
         } catch let KeychainError.unexpectedStatus(status) {
-            logger.error("Failed to read credential kind=\(kind.rawValue, privacy: .public) store=legacy status=\(status)")
+            logger.error("Failed to read secret key=\(key, privacy: .public) store=legacy status=\(status)")
             throw KeychainError.unexpectedStatus(status)
         }
 
         return nil
     }
 
-    func deletePassword(accountId: UUID, kind: KeychainCredentialKind) throws {
-        let key = accountKey(accountId: accountId, kind: kind)
+    func deleteSecret(key: String) throws {
         _ = cache.withLock { $0.removeValue(forKey: key) }
 
         do {
             try deleteItem(accountKey: key, useDataProtection: true, ignoreMissingEntitlement: true)
             try deleteItem(accountKey: key, useDataProtection: false, ignoreMissingEntitlement: true)
-            logger.debug("Deleted credential kind=\(kind.rawValue, privacy: .public) from keychains")
+            logger.debug("Deleted secret key=\(key, privacy: .public) from keychains")
         } catch let KeychainError.unexpectedStatus(status) {
-            logger.error("Failed to delete credential kind=\(kind.rawValue, privacy: .public) status=\(status)")
+            logger.error("Failed to delete secret key=\(key, privacy: .public) status=\(status)")
             throw KeychainError.unexpectedStatus(status)
         }
     }

@@ -16,6 +16,15 @@
     "[%@]" : {
 
     },
+    "[TXT]" : {
+
+    },
+    "[TXT] %@" : {
+
+    },
+    "[TXT] Attachment for RMA %@" : {
+
+    },
     "{{agent_name}}" : {
 
     },
@@ -304,6 +313,9 @@
           }
         }
       }
+    },
+    "action.close" : {
+
     },
     "action.compose" : {
       "localizations" : {
@@ -682,7 +694,13 @@
     "All Accounts" : {
 
     },
+    "Also update Numery_seryjne.xlsm (Aktualizuj Numery Seryjne)" : {
+
+    },
     "Always sent in CC (even if matching the From address). Incoming copies with the same Message-ID are automatically deduplicated to prevent ticket loops." : {
+
+    },
+    "API Bearer Token" : {
 
     },
     "Append ticket identifier [PREFIX - XXX] to outgoing ticket subjects" : {
@@ -707,6 +725,9 @@
 
     },
     "Attach Files..." : {
+
+    },
+    "Attach to Quick Reply" : {
 
     },
     "Attachments (%lld)" : {
@@ -889,6 +910,9 @@
     "Auto-link incoming threads matching a ticket Serial Number" : {
 
     },
+    "Auto-lookup missing Part Numbers from Numery_seryjne.xlsm" : {
+
+    },
     "Automatic" : {
 
     },
@@ -944,6 +968,27 @@
 
     },
     "Clears only locally cached IMAP attachment files (they remain on your IMAP server and re-download automatically on demand). POP3 attachments are preserved." : {
+
+    },
+    "Client" : {
+
+    },
+    "Client (Klient)" : {
+
+    },
+    "Client: %@" : {
+
+    },
+    "Close" : {
+
+    },
+    "Close 'Gotowe do odbioru' rows with tracking number" : {
+
+    },
+    "Close Client Positions (%@)" : {
+
+    },
+    "Close Positions" : {
 
     },
     "Cmd+Shift+V plain paste · /shortcut template" : {
@@ -1165,10 +1210,22 @@
     "Conditions" : {
 
     },
+    "Confirm Return" : {
+
+    },
+    "Connection Status" : {
+
+    },
+    "Connects over LAN to MailZ-RMA-Bridge running in Session 1 on the Windows host with SERWISOWY2026.xlsm and Numery_seryjne.xlsm open in Excel." : {
+
+    },
     "Contacts" : {
 
     },
     "Convert to Ticket automatically" : {
+
+    },
+    "Core" : {
 
     },
     "Count SLA elapsed time only during business hours" : {
@@ -1180,7 +1237,19 @@
     "Create HTML signatures for standard email or helpdesk ticket replies." : {
 
     },
+    "Create in Excel" : {
+
+    },
     "Create reusable HTML canned responses triggered with /shortcut or Cmd+Shift+T." : {
+
+    },
+    "Create RMA in Excel" : {
+
+    },
+    "CRS" : {
+
+    },
+    "CRS Settlement (Rozliczenie serwisowe)" : {
 
     },
     "Custom Attribution Template" : {
@@ -1249,7 +1318,13 @@
     "Delete Draft" : {
 
     },
+    "Delete Latest CRS" : {
+
+    },
     "Delete View" : {
+
+    },
+    "Delivery & Notes" : {
 
     },
     "Demo" : {
@@ -1318,6 +1393,12 @@
     "Descending" : {
 
     },
+    "Device / Part Number (Nazwa urzadzenia)" : {
+
+    },
+    "Device / PN" : {
+
+    },
     "Digits: %lld" : {
 
     },
@@ -1336,6 +1417,9 @@
     "Done" : {
 
     },
+    "Download & Reveal" : {
+
+    },
     "Download All" : {
 
     },
@@ -1348,7 +1432,13 @@
     "Edit Account..." : {
 
     },
+    "Edit Excel RMA %@" : {
+
+    },
     "Edit Note" : {
+
+    },
+    "Edit row" : {
 
     },
     "Edit Saved View" : {
@@ -1372,13 +1462,22 @@
     "Enable Demo Mode (Demo DB)" : {
 
     },
+    "Enable Excel RMA integration (SERWISOWY2026.xlsm)" : {
+
+    },
     "Enabled" : {
 
     },
     "End" : {
 
     },
+    "English (ANG Rozliczenie serwisowe.docx)" : {
+
+    },
     "Enter %@ (empty -> XXX)..." : {
+
+    },
+    "Excel RMA" : {
 
     },
     "Expand all (%lld)" : {
@@ -1408,7 +1507,34 @@
     "Exports a consistent SQLite database snapshot alongside the Attachments folder into a single .zip archive. Account passwords remain safely stored in macOS Keychain." : {
 
     },
+    "External RMA (O)" : {
+
+    },
+    "External Service" : {
+
+    },
+    "External Service (N)" : {
+
+    },
+    "External Service (optional, e.g. WD / Supermicro)" : {
+
+    },
     "Extract Serial Number, Part Number, RMA Number, and Customer from messages" : {
+
+    },
+    "Fault Confirmed TAK/NIE (M)" : {
+
+    },
+    "Fault Description (L)" : {
+
+    },
+    "Fault Description (Zgloszona usterka)" : {
+
+    },
+    "FedEx / Courier Tracking Number (col I)" : {
+
+    },
+    "Filename (e.g. rozwiazanie.txt)" : {
 
     },
     "Fill Template Variables" : {
@@ -1566,6 +1692,15 @@
     "General, Reading & Sending" : {
 
     },
+    "Generate CRS" : {
+
+    },
+    "Generate CRS settlement for %@" : {
+
+    },
+    "Generated: %@" : {
+
+    },
     "Global Default (%@)" : {
 
     },
@@ -1629,6 +1764,9 @@
     "Include internal team notes" : {
 
     },
+    "Included RMAs: %@" : {
+
+    },
     "Incoming (%@)" : {
 
     },
@@ -1666,6 +1804,9 @@
         }
       }
     },
+    "Internal Notes (optional)" : {
+
+    },
     "Jump to ticket, thread, contact, label, or action..." : {
 
     },
@@ -1688,6 +1829,9 @@
 
     },
     "Last Name" : {
+
+    },
+    "Limit CRS to this ticket's RMAs only (%lld)" : {
 
     },
     "Line Spacing" : {
@@ -1759,6 +1903,9 @@
     "Load older messages from server" : {
 
     },
+    "Loading Excel RMA..." : {
+
+    },
     "Loading older messages..." : {
 
     },
@@ -1766,6 +1913,9 @@
 
     },
     "Location" : {
+
+    },
+    "Lookup PN" : {
 
     },
     "Mail" : {
@@ -1814,6 +1964,9 @@
 
     },
     "Mark Inbox as Read" : {
+
+    },
+    "Marks matching 'Gotowe do odbioru' rows as 'Zakonczone' with today's shipped date and tracking number." : {
 
     },
     "Match" : {
@@ -1892,10 +2045,16 @@
     "Needs Attention (SLA)" : {
 
     },
+    "New / Returned Serial Number (col F)" : {
+
+    },
     "New Contact" : {
 
     },
     "New preset name (e.g. Service, Warranty)" : {
+
+    },
+    "New RMA" : {
 
     },
     "New Saved View" : {
@@ -1925,6 +2084,9 @@
     "No Drafts" : {
 
     },
+    "No Excel rows matched '%@'." : {
+
+    },
     "No file attachments in this conversation." : {
 
     },
@@ -1944,6 +2106,9 @@
 
     },
     "No labels created" : {
+
+    },
+    "No linked Excel RMA record yet." : {
 
     },
     "No linked threads (e.g. Vendor, RMA)." : {
@@ -1986,6 +2151,12 @@
 
     },
     "Notes" : {
+
+    },
+    "Notes CRS (K)" : {
+
+    },
+    "Notes Internal (J)" : {
 
     },
     "Notifications & Dock Badge" : {
@@ -2072,6 +2243,9 @@
     "Pink" : {
 
     },
+    "Polish (Rozliczenie serwisowe.docx)" : {
+
+    },
     "Poll Interval" : {
 
     },
@@ -2142,6 +2316,9 @@
     "Port" : {
 
     },
+    "Positions to create: %lld" : {
+
+    },
     "Prefix ([TAG] Subject)" : {
 
     },
@@ -2205,10 +2382,19 @@
     "Rebuild the quoted history attached to this reply using attribution settings" : {
 
     },
+    "Receive" : {
+
+    },
+    "Receive from External RMA (%@)" : {
+
+    },
     "Recent Conversations" : {
 
     },
     "Red" : {
+
+    },
+    "Refresh from SERWISOWY2026.xlsm" : {
 
     },
     "Refresh Stats" : {
@@ -2224,6 +2410,9 @@
 
     },
     "Remove" : {
+
+    },
+    "Remove [TXT]" : {
 
     },
     "Remove %@" : {
@@ -2280,10 +2469,22 @@
     "Restore Backup (.zip)..." : {
 
     },
+    "Return Ext" : {
+
+    },
+    "Returned Date YYYY-MM-DD (R)" : {
+
+    },
     "Reveal" : {
 
     },
     "Reveal in Finder" : {
+
+    },
+    "RMA Bridge" : {
+
+    },
+    "Row %lld" : {
 
     },
     "Rule Details" : {
@@ -2311,6 +2512,12 @@
 
     },
     "Save Fields" : {
+
+    },
+    "Save to Excel" : {
+
+    },
+    "Save Token" : {
 
     },
     "Save View" : {
@@ -2386,13 +2593,34 @@
         }
       }
     },
+    "Sent Date YYYY-MM-DD (P)" : {
+
+    },
     "Separator" : {
+
+    },
+    "Serial In" : {
+
+    },
+    "Serial Numbers (one per line or comma-separated)" : {
+
+    },
+    "Serial Out" : {
+
+    },
+    "Server Base URL" : {
 
     },
     "Server Retention" : {
 
     },
+    "SERWISOWY2026.xlsm (Serwisy)" : {
+
+    },
     "Set Ticket Priority" : {
+
+    },
+    "Sets status to 'Gotowe do odbioru', today's return date (col R), and replacement Serial Out (col F)." : {
 
     },
     "Settings" : {
@@ -2862,7 +3090,13 @@
     "Template HTML" : {
 
     },
+    "Template Language" : {
+
+    },
     "Template Title" : {
+
+    },
+    "Test Connection" : {
 
     },
     "Text Alignment" : {
@@ -3049,6 +3283,12 @@
     "Toggle message sort order" : {
 
     },
+    "Tracking To Client (I)" : {
+
+    },
+    "Tracking To External (Q)" : {
+
+    },
     "Trash" : {
 
     },
@@ -3110,6 +3350,9 @@
 
     },
     "When disabled, MailZ identifies threads via X-MailZ-Ticket-ID, In-Reply-To, References, and content heuristics without modifying the email subject." : {
+
+    },
+    "Windows Excel COM Bridge" : {
 
     },
     "Workdays:" : {

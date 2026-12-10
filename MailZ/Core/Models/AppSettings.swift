@@ -162,6 +162,8 @@ nonisolated struct AppSettingsData: Codable, Sendable, Equatable {
 
     var autoLinkBySerialNumberEnabled: Bool = false
     var warnMissingAttachmentOnSend: Bool = true
+    var rmaBridgeEnabled: Bool = false
+    var rmaBridgeBaseURL: String = "http://10.211.55.4:8765"
 
     var slaBusinessHoursConfig: SLABusinessHoursConfig {
         SLABusinessHoursConfig(
@@ -320,6 +322,8 @@ nonisolated struct AppSettingsData: Codable, Sendable, Equatable {
         slaHolidays = try c.decodeIfPresent([String].self, forKey: .slaHolidays) ?? []
         autoLinkBySerialNumberEnabled = try c.decodeIfPresent(Bool.self, forKey: .autoLinkBySerialNumberEnabled) ?? false
         warnMissingAttachmentOnSend = try c.decodeIfPresent(Bool.self, forKey: .warnMissingAttachmentOnSend) ?? true
+        rmaBridgeEnabled = try c.decodeIfPresent(Bool.self, forKey: .rmaBridgeEnabled) ?? false
+        rmaBridgeBaseURL = try c.decodeIfPresent(String.self, forKey: .rmaBridgeBaseURL) ?? "http://10.211.55.4:8765"
     }
 }
 

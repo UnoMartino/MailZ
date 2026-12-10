@@ -148,6 +148,10 @@ struct TemplateVariablesSheet: View {
             return "RMA Number"
         case "ticket_id":
             return "Ticket ID"
+        case "tracking_number", "tracking":
+            return "Tracking Number"
+        case "pickup_date":
+            return "Pickup Date"
         default:
             let cleaned = key
                 .replacingOccurrences(of: "custom.", with: "")

@@ -54,6 +54,7 @@
 - **Ticket Workflow & Custom Fields**: Convert any email thread into a tracked ticket with customizable subject tag formatting (prefix/suffix, digits, separator), statuses (`New`, `Open`, `Pending`, `Closed`), priorities (`Low`, `Normal`, `High`, `Urgent`), SLA evaluation badges, inline editable internal notes (positioned between Labels and Attachments in the ticket inspector), configurable auto-CC, and dedicated **Custom Fields** (`Serial Number`, `Part Number`, `RMA Number`, `Customer`) featuring visible labels, `Auto-detect` regex extraction, FTS5 search, Saved Filter support, and bidirectional template variable sync.
 - **SLA Business Hours & Holidays**: Count SLA elapsed time exclusively during configured workdays and 15-minute `Start`/`End` business-hour slots (`00:00`–`24:00`), with custom holiday dates and one-click Polish public holiday import in Settings.
 - **Linked Ticket Threads & Serial Auto-Link**: Attach external vendor, RMA, distributor, or internal threads to any ticket with configurable label presets in Settings, inspect them via `All (Combined)`, `Main`, and per-thread tabs (keeping external replies isolated from customer ticket tags and auto-CC), accept or dismiss **Serial Number** link suggestions in the inspector (plus optional automatic linking on sync), and spot clickable `Linked:` ticket badges directly in the Inbox list.
+- **Excel RMA Bridge Integration**: Connect over LAN (`NSAllowsLocalNetworking`) with Keychain-stored Bearer token to `MailZ-RMA-Bridge` for live `SERWISOWY2026.xlsm`, `Numery_seryjne.xlsm`, and `Z:\SERWISOWE\` CRS settlement integration directly inside the ticket inspector (base RMA + expandable sub-items list, one-click creation with PN lookup, status/external service edits, `[TXT]` attachment viewer/editor, client close & serial sync, `{{tracking_number}}` auto-fill, and direct CRS `.docx` attachment into Quick Reply).
 
 ### Labels & Compound Automation Rules
 - **Color Labels**: Create custom color labels, assign them via toolbar or list right-click menu with instant UI refresh, and filter conversations by label.
@@ -84,6 +85,7 @@ MailZ/
 ├── Networking/
 │   ├── MIME/       # MIMEBuilder, MIMEParser, RFC2047Decoder
 │   ├── Protocols/  # IMAPClient, POP3Client, SMTPClient
+│   ├── RMABridge/  # RMABridgeClient, RMABridgeModels (Windows Excel COM bridge API)
 │   ├── Sync/       # MessageIngestionService, OutgoingMailService, SyncCoordinator
 │   └── Transport/  # MailCredentials, MailTransport
 ├── Persistence/    # DatabaseManager, DatabaseMaintenanceService, Migrations (V1–V7), AttachmentStorage, Repositories

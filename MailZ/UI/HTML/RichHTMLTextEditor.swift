@@ -544,11 +544,12 @@ struct RichHTMLTextEditor: NSViewRepresentable {
                 if (editor) {
                     editor.setAttribute('spellcheck', \(spellAttr));
                 }
-                var mailzBody = document.getElementById('mailz-body');
-                if (mailzBody) {
-                    mailzBody.style.fontFamily = \(cssFam);
-                    mailzBody.style.fontSize = \(cssSize);
-                    mailzBody.style.lineHeight = \(cssLH);
+                var mailzBodies = document.querySelectorAll('[id="mailz-body"]');
+                for (var bIdx = 0; bIdx < mailzBodies.length; bIdx++) {
+                    var mb = mailzBodies[bIdx];
+                    mb.style.fontFamily = \(cssFam);
+                    mb.style.fontSize = \(cssSize);
+                    mb.style.lineHeight = \(cssLH);
                 }
                 if (window.mailzNotifyChange) { window.mailzNotifyChange(); }
                 if (window.mailzReportSelectionState) { window.mailzReportSelectionState(true); }
@@ -941,6 +942,22 @@ struct RichHTMLTextEditor: NSViewRepresentable {
                   }
                   if (!pEl.style.margin && !pEl.style.marginTop && !pEl.style.marginBottom) {
                     pEl.style.margin = '0';
+                  }
+                }
+                var bodyBlocks = clone.querySelectorAll('[id="mailz-body"]');
+                for (var bIdx = 0; bIdx < bodyBlocks.length; bIdx++) {
+                  var bEl = bodyBlocks[bIdx];
+                  if (bEl.closest && (bEl.closest('[data-mailz-quote]') || bEl.closest('[data-mailz-signature]'))) {
+                    continue;
+                  }
+                  if (bIdx > 0) {
+                    bEl.removeAttribute('id');
+                  }
+                  if (!bEl.style.fontSize && document.body && document.body.style.fontSize) {
+                    bEl.style.fontSize = document.body.style.fontSize;
+                  }
+                  if (!bEl.style.fontFamily && document.body && document.body.style.fontFamily) {
+                    bEl.style.fontFamily = document.body.style.fontFamily;
                   }
                 }
                 return clone.innerHTML;

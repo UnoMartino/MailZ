@@ -9,11 +9,11 @@ nonisolated struct ExtractedTicketCustomFields: Sendable, Equatable {
 
 nonisolated enum TicketCustomFieldsExtractor {
     private static let serialRegex = try! NSRegularExpression(
-        pattern: "(?i)(?:\\bS/N|\\bSN|\\bSerial(?:\\s+No\\.?|\\s+Number)?|\\bNr\\s+seryjny|\\bNumer\\s+seryjny)\\s*[:#=-]?\\s*([A-Za-z0-9][A-Za-z0-9._-]{3,39})",
+        pattern: "(?i)(?:\\bS/N|\\bSN|\\bSerial(?:\\s+No\\.?|\\s+Number)?|\\bNumer\\s+seryjny(?:\\s*\\(S/N\\))?|\\bNr\\.?\\s*seryjn(?:y|ym))\\s*[:#=-]?\\s*([A-Za-z0-9][A-Za-z0-9._-]{3,39})",
         options: []
     )
     private static let partRegex = try! NSRegularExpression(
-        pattern: "(?i)(?:\\bP/N|\\bPN|\\bPart(?:\\s+No\\.?|\\s+Number)?|\\bNr\\s+katalogowy|\\bKod\\s+produktu|\\bSKU)\\s*[:#=-]?\\s*([A-Za-z0-9][A-Za-z0-9._/-]{2,39})",
+        pattern: "(?i)(?:\\bP/N|\\bPN|\\bPart(?:\\s+No\\.?|\\s+Number)?|\\bKod\\s+produktu(?:\\s*\\(P/N\\))?|\\bNr\\s+katalogowy|\\bSKU)\\s*[:#=-]?\\s*([A-Za-z0-9][A-Za-z0-9._/-]{2,39})",
         options: []
     )
     private static let customerRegex = try! NSRegularExpression(
