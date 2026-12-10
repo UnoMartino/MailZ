@@ -17,6 +17,7 @@ targets:
       - path: MailZ
         excludes:
           - MailZ.entitlements
+          - Info.plist
     dependencies:
       - package: GRDB
         product: GRDB
@@ -33,6 +34,7 @@ targets:
         ENABLE_PREVIEWS: YES
         ENABLE_USER_SELECTED_FILES: readwrite
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: MailZ/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: MailZ
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
