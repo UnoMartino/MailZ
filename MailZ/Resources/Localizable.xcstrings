@@ -113,6 +113,16 @@
     "%lld" : {
 
     },
+    "%lld / %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld / %2$lld"
+          }
+        }
+      }
+    },
     "%lld days" : {
 
     },
@@ -144,7 +154,13 @@
     "1 hour" : {
 
     },
+    "1. Nr RMA zewnętrznego (kol. O) lub Nr RMA (kol. A)" : {
+
+    },
     "2 hours" : {
+
+    },
+    "2. Nr seryjny nowego / zwróconego produktu (kol. F)" : {
 
     },
     "3 hours" : {
@@ -688,6 +704,12 @@
     "Agent Display Name" : {
 
     },
+    "Aktualizuj Numery Seryjne" : {
+
+    },
+    "Aktualizuj SN" : {
+
+    },
     "All" : {
 
     },
@@ -928,6 +950,9 @@
     "Automatically classify, prioritize, label, or convert incoming emails." : {
 
     },
+    "AutoSave %@" : {
+
+    },
     "BCC" : {
 
     },
@@ -938,6 +963,9 @@
 
     },
     "Blue" : {
+
+    },
+    "Brak pasujących wierszy" : {
 
     },
     "Calculating storage usage..." : {
@@ -1210,9 +1238,6 @@
     "Conditions" : {
 
     },
-    "Confirm Return" : {
-
-    },
     "Connection Status" : {
 
     },
@@ -1411,6 +1436,9 @@
     "Dismiss" : {
 
     },
+    "Dismiss Suggestion" : {
+
+    },
     "Display Name" : {
 
     },
@@ -1424,6 +1452,9 @@
 
     },
     "Drafts auto-save while composing messages." : {
+
+    },
+    "Dwuklik: edytuj | Shift/Przeciągnij + Cmd+V: wklej z Excela" : {
 
     },
     "Edit" : {
@@ -1448,6 +1479,12 @@
 
     },
     "Editing Behavior" : {
+
+    },
+    "Edytuj" : {
+
+    },
+    "Edytuj wszystkie pola wybranego wiersza" : {
 
     },
     "Effective subject: %@" : {
@@ -1478,6 +1515,9 @@
 
     },
     "Excel RMA" : {
+
+    },
+    "Exit selection mode" : {
 
     },
     "Expand all (%lld)" : {
@@ -1701,6 +1741,9 @@
     "Generated: %@" : {
 
     },
+    "Generuj Rozliczenie CRS" : {
+
+    },
     "Global Default (%@)" : {
 
     },
@@ -1804,6 +1847,9 @@
         }
       }
     },
+    "Integracja Excel RMA jest wyłączona" : {
+
+    },
     "Internal Notes (optional)" : {
 
     },
@@ -1814,6 +1860,12 @@
 
     },
     "Keep in Inbox" : {
+
+    },
+    "Klient" : {
+
+    },
+    "Kopiuj" : {
 
     },
     "Label Name" : {
@@ -1969,6 +2021,9 @@
     "Marks matching 'Gotowe do odbioru' rows as 'Zakonczone' with today's shipped date and tracking number." : {
 
     },
+    "Masowa edycja: %@" : {
+
+    },
     "Match" : {
 
     },
@@ -2033,6 +2088,9 @@
     "Missing Attachment?" : {
 
     },
+    "More" : {
+
+    },
     "Move to Folder" : {
 
     },
@@ -2045,9 +2103,6 @@
     "Needs Attention (SLA)" : {
 
     },
-    "New / Returned Serial Number (col F)" : {
-
-    },
     "New Contact" : {
 
     },
@@ -2058,9 +2113,6 @@
 
     },
     "New Saved View" : {
-
-    },
-    "Newest first" : {
 
     },
     "Newest message on top" : {
@@ -2162,6 +2214,21 @@
     "Notifications & Dock Badge" : {
 
     },
+    "Nowa wartość..." : {
+
+    },
+    "Nowy status" : {
+
+    },
+    "Nr seryjny lub RMA..." : {
+
+    },
+    "Odśwież" : {
+
+    },
+    "Odśwież dane z SERWISOWY2026.xlsm" : {
+
+    },
     "of the following conditions:" : {
 
     },
@@ -2169,9 +2236,6 @@
 
     },
     "OK" : {
-
-    },
-    "Oldest first" : {
 
     },
     "Oldest message on top" : {
@@ -2208,6 +2272,9 @@
 
     },
     "Original Colors" : {
+
+    },
+    "Otwórz Ustawienia..." : {
 
     },
     "Outgoing (SMTP)" : {
@@ -2319,6 +2386,16 @@
     "Positions to create: %lld" : {
 
     },
+    "pozostało %lld z %lld do przyjęcia" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "pozostało %1$lld z %2$lld do przyjęcia"
+          }
+        }
+      }
+    },
     "Prefix ([TAG] Subject)" : {
 
     },
@@ -2341,6 +2418,21 @@
 
     },
     "Protocol" : {
+
+    },
+    "Przyjmij" : {
+
+    },
+    "Przyjmij do serwisu" : {
+
+    },
+    "Przyjmij z RMA zewn." : {
+
+    },
+    "Przyjmij z RMA zewnętrznego" : {
+
+    },
+    "Przyjmij z RMA zewnętrznego (%@)" : {
 
     },
     "Purple" : {
@@ -2383,9 +2475,6 @@
 
     },
     "Receive" : {
-
-    },
-    "Receive from External RMA (%@)" : {
 
     },
     "Recent Conversations" : {
@@ -2484,7 +2573,16 @@
     "RMA Bridge" : {
 
     },
+    "RMA zewn." : {
+
+    },
     "Row %lld" : {
+
+    },
+    "Rozłączono" : {
+
+    },
+    "Rozliczenie CRS" : {
 
     },
     "Rule Details" : {
@@ -2574,6 +2672,9 @@
     "Select an Automation Rule" : {
 
     },
+    "Select multiple conversations" : {
+
+    },
     "Send Anyway" : {
 
     },
@@ -2618,9 +2719,6 @@
 
     },
     "Set Ticket Priority" : {
-
-    },
-    "Sets status to 'Gotowe do odbioru', today's return date (col R), and replacement Serial Out (col F)." : {
 
     },
     "Settings" : {
@@ -2985,6 +3083,9 @@
     "Single Reply active" : {
 
     },
+    "Skopiowano" : {
+
+    },
     "SLA Business Hours & Holidays" : {
 
     },
@@ -3013,6 +3114,12 @@
 
     },
     "Sort Order" : {
+
+    },
+    "Sort: Newest first" : {
+
+    },
+    "Sort: Oldest first" : {
 
     },
     "Split into New Thread" : {
@@ -3081,6 +3188,15 @@
     "System notifications for new emails" : {
 
     },
+    "Szukaj PN" : {
+
+    },
+    "Szukaj RMA, SN, klienta, uwag..." : {
+
+    },
+    "Table" : {
+
+    },
     "Tag Position" : {
 
     },
@@ -3118,6 +3234,9 @@
 
     },
     "Thread Message Order" : {
+
+    },
+    "Thread options" : {
 
     },
     "Ticket" : {
@@ -3280,9 +3399,6 @@
     "To: %@" : {
 
     },
-    "Toggle message sort order" : {
-
-    },
     "Tracking To Client (I)" : {
 
     },
@@ -3290,6 +3406,9 @@
 
     },
     "Trash" : {
+
+    },
+    "Tryb ciągłego skanowania (nie zamykaj po zapisie)" : {
 
     },
     "Undo Send" : {
@@ -3349,16 +3468,53 @@
     "Warn before sending when attachment is mentioned but missing" : {
 
     },
+    "Wczytywanie SERWISOWY2026.xlsm (Serwisy)..." : {
+
+    },
     "When disabled, MailZ identifies threads via X-MailZ-Ticket-ID, In-Reply-To, References, and content heuristics without modifying the email subject." : {
 
     },
     "Windows Excel COM Bridge" : {
 
     },
+    "Włącz połączenie z Windows Excel COM Bridge i skonfiguruj adres serwera oraz token API w Settings -> RMA Bridge." : {
+
+    },
     "Workdays:" : {
 
     },
+    "Workspace" : {
+
+    },
+    "Wpisz Nr seryjny przyjęty (kol. E) lub Nr RMA, aby ustawić status 'Przyjeto do serwisu' i dzisiejszą datę." : {
+
+    },
+    "Wstaw nr RMA" : {
+
+    },
+    "Wszyscy klienci" : {
+
+    },
+    "Wszystkie statusy" : {
+
+    },
+    "Wybrano %lld wierszy (kolumna %@). Nowa wartość zostanie zapisana w SERWISOWY2026.xlsm." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Wybrano %1$lld wierszy (kolumna %2$@). Nowa wartość zostanie zapisana w SERWISOWY2026.xlsm."
+          }
+        }
+      }
+    },
+    "Wyczyść" : {
+
+    },
     "Wykryto zmiany w cytowanej historii" : {
+
+    },
+    "Wyszukaj brakujące Part Number" : {
 
     },
     "Yellow" : {
@@ -3368,6 +3524,43 @@
 
     },
     "Your message mentions \"%@\" but no files are attached." : {
+
+    },
+    "Załącznik [TXT] dla wybranego wiersza" : {
+
+    },
+    "Zamknij" : {
+
+    },
+    "Zamknij pozycje" : {
+
+    },
+    "Zamknij pozycje klienta" : {
+
+    },
+    "Zapisz w Excelu (%lld)" : {
+
+    },
+    "Zaznaczono: %lld wierszy (%@) — Cmd+V aby wkleić z Excela" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Zaznaczono: %1$lld wierszy (%2$@) — Cmd+V aby wkleić z Excela"
+          }
+        }
+      }
+    },
+    "Zeskanuj lub wpisz Nr RMA..." : {
+
+    },
+    "Zeskanuj lub wpisz Nr seryjny..." : {
+
+    },
+    "Zeskanuj najpierw Nr RMA zewnętrznego (lub Nr RMA) i naciśnij Enter, a następnie zeskanuj Nr seryjny nowego produktu i naciśnij Enter." : {
+
+    },
+    "Zmień filtry lub odśwież dane z arkusza Serwisy." : {
 
     }
   },

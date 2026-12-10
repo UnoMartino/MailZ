@@ -76,9 +76,19 @@ struct ConversationListView: View {
             }
         }
         .navigationTitle(headerTitle)
-        .safeAreaInset(edge: .top, spacing: 0) {
+        .toolbar {
             if supportsMultiSelectAndMarkRead {
-                listTopActionBar
+                ToolbarItemGroup(placement: .automatic) {
+                    filterToolbarButton
+                    sortToolbarMenu
+                    selectToolbarButton
+                    markAllReadToolbarItem
+                }
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if supportsMultiSelectAndMarkRead && (isSelectionMode || activeSelectionCount > 1 || hasActiveFilterOrSort) {
+                listTopContextStrip
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -238,33 +248,148 @@ struct ConversationListView: View {
         env.triggerRefresh([.sidebar, .list])
     }
 
-    // MARK: - Top Action Bar & Bulk Action Bar
+    // MARK: - Top Toolbar Controls & Contextual Selection/Filter Strip
 
-    private var listTopActionBar: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 8) {
+    private var filterToolbarButton: some View {
+        let count = activeFilterSpec.conditions.count
+        return Button {
+            showFilterSheet = true
+        } label: {
+            Label(
+                count > 0 ? "Filter (\(count))" : "Filter",
+                systemImage: count > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle"
+            )
+            .foregroundStyle(count > 0 ? Color.accentColor : Color.primary)
+        }
+        .help("Filter & save view")
+    }
+
+    private var sortToolbarMenu: some View {
+        Menu {
+            ForEach(ConversationSortField.allCases) { field in
                 Button {
-                    withAnimation(.easeInOut(duration: 0.15)) {
-                        isSelectionMode.toggle()
-                        if !isSelectionMode && activeSelectionCount <= 1 {
-                            if selection?.isTicketMode == true {
-                                selectedTicketIds = selectedTicketId.map { [$0] } ?? []
-                            } else {
-                                selectedThreadIds = selectedThreadId.map { [$0] } ?? []
+                    if activeFilterSpec.sortField == field {
+                        activeFilterSpec.sortAscending.toggle()
+                    } else {
+                        activeFilterSpec.sortField = field
+                        activeFilterSpec.sortAscending = false
+                    }
+                } label: {
+                    HStack {
+                        Text(field.displayTitle)
+                        if activeFilterSpec.sortField == field {
+                            Spacer()
+                            Image(systemName: activeFilterSpec.sortAscending ? "arrow.up" : "arrow.down")
+                        }
+                    }
+                }
+            }
+            Divider()
+            Button {
+                activeFilterSpec.sortAscending.toggle()
+            } label: {
+                Label(
+                    activeFilterSpec.sortAscending ? "Ascending" : "Descending",
+                    systemImage: activeFilterSpec.sortAscending ? "arrow.up" : "arrow.down"
+                )
+            }
+        } label: {
+            Label(
+                activeFilterSpec.isDefaultSort ? "Sort" : activeFilterSpec.sortField.displayTitle,
+                systemImage: "arrow.up.arrow.down"
+            )
+        }
+        .help("Sort conversations")
+    }
+
+    private var selectToolbarButton: some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.15)) {
+                isSelectionMode.toggle()
+                if !isSelectionMode && activeSelectionCount <= 1 {
+                    if selection?.isTicketMode == true {
+                        selectedTicketIds = selectedTicketId.map { [$0] } ?? []
+                    } else {
+                        selectedThreadIds = selectedThreadId.map { [$0] } ?? []
+                    }
+                }
+            }
+        } label: {
+            Label(
+                isSelectionMode ? "Done" : "Select",
+                systemImage: isSelectionMode ? "checkmark.circle.fill" : "checkmark.circle"
+            )
+            .foregroundStyle(isSelectionMode ? Color.accentColor : Color.primary)
+        }
+        .help(isSelectionMode ? "Exit selection mode" : "Select multiple conversations")
+    }
+
+    @ViewBuilder
+    private var markAllReadToolbarItem: some View {
+        switch selection {
+        case .accountInbox:
+            if let acc = currentAccount {
+                Menu {
+                    if let folder = currentFolder {
+                        Button {
+                            Task {
+                                await env.markAllRead(
+                                    folderId: folder.id,
+                                    folderName: "\(acc.displayName) — \(folder.displayName)"
+                                )
                             }
+                        } label: {
+                            Label("Mark Inbox as Read", systemImage: "envelope.open")
+                        }
+                    }
+                    Button {
+                        Task {
+                            await env.markAllRead(accountId: acc.id, accountName: acc.displayName)
+                        }
+                    } label: {
+                        Label("Mark Entire Account as Read", systemImage: "envelope.open.fill")
+                    }
+                } label: {
+                    Label("Mark All Read", systemImage: "envelope.open")
+                }
+                .help("Mark all messages as read for \(acc.displayName)")
+            }
+        case .folder:
+            if let folder = currentFolder {
+                let prefix = currentAccount.map { "\($0.displayName) — " } ?? ""
+                Button {
+                    Task {
+                        await env.markAllRead(folderId: folder.id, folderName: "\(prefix)\(folder.displayName)")
+                    }
+                } label: {
+                    Label("Mark All Read", systemImage: "envelope.open")
+                }
+                .help("Mark all messages in \(folder.displayName) as read")
+            }
+        default:
+            if !allAccounts.isEmpty {
+                Menu {
+                    ForEach(allAccounts) { account in
+                        Button {
+                            Task {
+                                await env.markAllRead(accountId: account.id, accountName: account.displayName)
+                            }
+                        } label: {
+                            Label(account.displayName, systemImage: "envelope.open")
                         }
                     }
                 } label: {
-                    Label(
-                        isSelectionMode ? "Done" : "Select",
-                        systemImage: isSelectionMode ? "checkmark.circle.fill" : "checkmark.circle"
-                    )
-                    .font(.caption.weight(.medium))
+                    Label("Mark All Read", systemImage: "envelope.open")
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .help("Mark all as read per mailbox")
+            }
+        }
+    }
 
-                if isSelectionMode || activeSelectionCount > 1 {
+    private var listTopContextStrip: some View {
+        VStack(spacing: 0) {
+            if isSelectionMode || activeSelectionCount > 1 {
+                HStack(spacing: 8) {
                     if visibleItemCount > 0 {
                         Button(activeSelectionCount == visibleItemCount ? "None" : "All") {
                             if activeSelectionCount == visibleItemCount {
@@ -274,30 +399,39 @@ struct ConversationListView: View {
                             }
                         }
                         .buttonStyle(.borderless)
-                        .font(.caption)
+                        .font(.caption.weight(.medium))
                     }
 
-                    if activeSelectionCount > 0 {
-                        Text("\(activeSelectionCount) selected")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
+                    Text("\(activeSelectionCount) selected")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+
+                    Spacer()
+
+                    Button("Done") {
+                        withAnimation(.easeInOut(duration: 0.15)) {
+                            isSelectionMode = false
+                            if activeSelectionCount <= 1 {
+                                if selection?.isTicketMode == true {
+                                    selectedTicketIds = selectedTicketId.map { [$0] } ?? []
+                                } else {
+                                    selectedThreadIds = selectedThreadId.map { [$0] } ?? []
+                                }
+                            }
+                        }
                     }
+                    .buttonStyle(.borderless)
+                    .font(.caption.weight(.medium))
                 }
-
-                Spacer()
-
-                sortToolbarControl
-
-                filterToolbarControl
-
-                markAllReadToolbarControl
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+                .background(.bar)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(.bar)
 
             if hasActiveFilterOrSort {
-                Divider()
+                if isSelectionMode || activeSelectionCount > 1 {
+                    Divider()
+                }
                 HStack(spacing: 8) {
                     Image(systemName: "line.3.horizontal.decrease")
                         .font(.caption2)
@@ -337,134 +471,6 @@ struct ConversationListView: View {
             }
 
             Divider()
-        }
-    }
-
-    private var sortToolbarControl: some View {
-        Menu {
-            ForEach(ConversationSortField.allCases) { field in
-                Button {
-                    if activeFilterSpec.sortField == field {
-                        activeFilterSpec.sortAscending.toggle()
-                    } else {
-                        activeFilterSpec.sortField = field
-                        activeFilterSpec.sortAscending = false
-                    }
-                } label: {
-                    HStack {
-                        Text(field.displayTitle)
-                        if activeFilterSpec.sortField == field {
-                            Spacer()
-                            Image(systemName: activeFilterSpec.sortAscending ? "arrow.up" : "arrow.down")
-                        }
-                    }
-                }
-            }
-            Divider()
-            Button {
-                activeFilterSpec.sortAscending.toggle()
-            } label: {
-                Label(
-                    activeFilterSpec.sortAscending ? "Ascending" : "Descending",
-                    systemImage: activeFilterSpec.sortAscending ? "arrow.up" : "arrow.down"
-                )
-            }
-        } label: {
-            Label(
-                activeFilterSpec.isDefaultSort ? "Sort" : activeFilterSpec.sortField.displayTitle,
-                systemImage: "arrow.up.arrow.down"
-            )
-            .font(.caption.weight(.medium))
-        }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
-        .help("Sort conversations")
-    }
-
-    private var filterToolbarControl: some View {
-        Button {
-            showFilterSheet = true
-        } label: {
-            let count = activeFilterSpec.conditions.count
-            Label(
-                count > 0 ? "Filter (\(count))" : "Filter",
-                systemImage: count > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle"
-            )
-            .font(.caption.weight(.medium))
-            .foregroundStyle(count > 0 ? Color.accentColor : Color.primary)
-        }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
-        .help("Filter & save view")
-    }
-
-    @ViewBuilder
-    private var markAllReadToolbarControl: some View {
-        switch selection {
-        case .accountInbox:
-            if let acc = currentAccount {
-                Menu {
-                    if let folder = currentFolder {
-                        Button {
-                            Task {
-                                await env.markAllRead(
-                                    folderId: folder.id,
-                                    folderName: "\(acc.displayName) — \(folder.displayName)"
-                                )
-                            }
-                        } label: {
-                            Label("Mark Inbox as Read", systemImage: "envelope.open")
-                        }
-                    }
-                    Button {
-                        Task {
-                            await env.markAllRead(accountId: acc.id, accountName: acc.displayName)
-                        }
-                    } label: {
-                        Label("Mark Entire Account as Read", systemImage: "envelope.open.fill")
-                    }
-                } label: {
-                    Label("Mark All Read", systemImage: "envelope.open")
-                        .font(.caption)
-                }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .help("Mark all messages as read for \(acc.displayName)")
-            }
-        case .folder:
-            if let folder = currentFolder {
-                let prefix = currentAccount.map { "\($0.displayName) — " } ?? ""
-                Button {
-                    Task {
-                        await env.markAllRead(folderId: folder.id, folderName: "\(prefix)\(folder.displayName)")
-                    }
-                } label: {
-                    Label("Mark All Read", systemImage: "envelope.open")
-                        .font(.caption)
-                }
-                .buttonStyle(.borderless)
-                .help("Mark all messages in \(folder.displayName) as read")
-            }
-        default:
-            if !allAccounts.isEmpty {
-                Menu {
-                    ForEach(allAccounts) { account in
-                        Button {
-                            Task {
-                                await env.markAllRead(accountId: account.id, accountName: account.displayName)
-                            }
-                        } label: {
-                            Label(account.displayName, systemImage: "envelope.open")
-                        }
-                    }
-                } label: {
-                    Label("Mark All Read", systemImage: "envelope.open")
-                        .font(.caption)
-                }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .help("Mark all as read per mailbox")
-            }
         }
     }
 

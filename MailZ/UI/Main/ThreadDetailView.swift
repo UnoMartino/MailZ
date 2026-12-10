@@ -335,109 +335,120 @@ struct ThreadDetailView: View {
         .task(id: "\(threadId?.uuidString ?? "none")-\(ticketId?.uuidString ?? "none")-\(env.threadRefreshToken.uuidString)") {
             await loadThread()
         }
-    }
-
-    @ViewBuilder
-    private func threadHeader(_ thread: EmailThread) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(SearchHighlighter.highlighted(thread.displaySubject, query: searchQuery))
-                        .font(.title2.weight(.semibold))
-                        .textSelection(.enabled)
-
-                    HStack(spacing: 8) {
-                        if let account {
-                            Label(account.emailAddress, systemImage: account.incomingProtocol == .imap ? "server.rack" : "tray.and.arrow.down")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        if let ticket {
-                            TicketStatusBadge(status: ticket.status, code: ticket.displayCode)
-                            TicketPriorityBadge(priority: ticket.priority)
-                            if let latest = latestMessage {
-                                let sla = TicketSLAEvaluator.evaluate(
-                                    ticket: ticket,
-                                    lastMessageDate: latest.date,
-                                    lastMessageIsOutgoing: latest.isOutgoing,
-                                    defaultSLAMinutes: env.settingsStore.data.defaultSLAMinutes,
-                                    businessHours: env.settingsStore.data.slaBusinessHoursConfig
-                                )
-                                SLABadge(evaluation: sla)
+        .toolbar {
+            if let thread, !chronologicalMessages.isEmpty {
+                ToolbarItemGroup(placement: .automatic) {
+                    if let replyThread = activeReplyThread,
+                       let replyLatest = activeReplyLatestMessage {
+                        let replyTicket = activeReplyTicket
+                        if let replyTicket {
+                            Button {
+                                openWindow(id: "composer", value: ComposerDraftContext(
+                                    mode: .ticketReply,
+                                    accountId: replyThread.accountId,
+                                    threadId: replyThread.id,
+                                    referenceMessageId: replyLatest.id,
+                                    ticketId: replyTicket.id
+                                ))
+                            } label: {
+                                Label("action.reply_all", systemImage: "arrowshape.turn.up.left.2.fill")
                             }
-                        }
-                        ForEach(assignedLabels) { lbl in
-                            MailLabelPill(label: lbl) {
-                                Task {
-                                    try? await env.labelRepository.removeLabel(threadId: thread.id, labelId: lbl.id)
-                                    await loadThread()
-                                    env.triggerRefresh()
-                                }
+                            .help("action.reply_all")
+                        } else {
+                            Button {
+                                openWindow(id: "composer", value: ComposerDraftContext(
+                                    mode: .reply,
+                                    accountId: replyThread.accountId,
+                                    threadId: replyThread.id,
+                                    referenceMessageId: replyLatest.id
+                                ))
+                            } label: {
+                                Label("action.reply", systemImage: "arrowshape.turn.up.left")
                             }
-                        }
-                        if ticket == nil && !parentLinkedTickets.isEmpty {
-                            ForEach(parentLinkedTickets) { parent in
-                                Button {
-                                    env.jumpToTicket(ticketId: parent.ticket.id, threadId: parent.ticket.threadId)
-                                } label: {
-                                    HStack(spacing: 4) {
-                                        Image(systemName: "link")
-                                            .font(.caption2)
-                                        Text("Linked to \(parent.ticket.displayCode) (\(parent.linkLabel))")
-                                            .font(.caption.weight(.medium))
-                                    }
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 3)
-                                    .background(Color.indigo.opacity(0.14), in: Capsule())
-                                    .foregroundStyle(Color.indigo)
-                                }
-                                .buttonStyle(.plain)
-                                .help("Open ticket \(parent.ticket.displayCode)")
-                            }
-                        }
-                    }
-                }
-                Spacer()
+                            .help("action.reply")
 
-                HStack(spacing: 6) {
-                    if isLongThread {
-                        Button {
-                            expandAllMessagesInThread.toggle()
+                            Button {
+                                openWindow(id: "composer", value: ComposerDraftContext(
+                                    mode: .replyAll,
+                                    accountId: replyThread.accountId,
+                                    threadId: replyThread.id,
+                                    referenceMessageId: replyLatest.id
+                                ))
+                            } label: {
+                                Label("action.reply_all", systemImage: "arrowshape.turn.up.left.2")
+                            }
+                            .help("action.reply_all")
+                        }
+
+                        let latestHasFileAttachments = (attachmentsByMessage[replyLatest.id] ?? []).contains {
+                            !Attachment.isEffectivelyInline($0, inHTML: replyLatest.bodyHTML)
+                        }
+                        Menu {
+                            Button {
+                                openWindow(id: "composer", value: ComposerDraftContext(
+                                    mode: .forward,
+                                    accountId: replyThread.accountId,
+                                    threadId: replyThread.id,
+                                    referenceMessageId: replyLatest.id,
+                                    ticketId: replyTicket?.id
+                                ))
+                            } label: {
+                                Label("action.forward", systemImage: "arrowshape.turn.up.right")
+                            }
+
+                            Button {
+                                openWindow(id: "composer", value: ComposerDraftContext(
+                                    mode: .forward,
+                                    accountId: replyThread.accountId,
+                                    threadId: replyThread.id,
+                                    referenceMessageId: replyLatest.id,
+                                    ticketId: replyTicket?.id,
+                                    includeAttachments: true
+                                ))
+                            } label: {
+                                Label("Forward with Attachments", systemImage: "paperclip")
+                            }
+                            .disabled(!latestHasFileAttachments)
                         } label: {
-                            Label(
-                                expandAllMessagesInThread ? "Collapse older" : "Expand all (\(totalTimelineCount))",
-                                systemImage: expandAllMessagesInThread ? "rectangle.compress.vertical" : "rectangle.expand.vertical"
-                            )
-                            .font(.caption)
+                            Label("action.forward", systemImage: "arrowshape.turn.up.right")
+                        } primaryAction: {
+                            openWindow(id: "composer", value: ComposerDraftContext(
+                                mode: .forward,
+                                accountId: replyThread.accountId,
+                                threadId: replyThread.id,
+                                referenceMessageId: replyLatest.id,
+                                ticketId: replyTicket?.id
+                            ))
                         }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .help("action.forward")
                     }
 
-                    Button {
-                        env.settingsStore.data.threadSortNewestFirst.toggle()
-                    } label: {
-                        Label(
-                            env.settingsStore.data.threadSortNewestFirst ? "Newest first" : "Oldest first",
-                            systemImage: "arrow.up.arrow.down"
-                        )
-                        .font(.caption)
+                    if let ticket {
+                        Button {
+                            env.jumpToTicket(ticketId: ticket.id, threadId: thread.id)
+                        } label: {
+                            Label("action.open_ticket", systemImage: "ticket.fill")
+                        }
+                        .help("action.open_ticket")
+                    } else if let account {
+                        Button {
+                            Task {
+                                let created = try? await env.ticketWorkflow.convertThreadToTicketManually(
+                                    threadId: thread.id,
+                                    account: account,
+                                    settings: env.settingsStore.data
+                                )
+                                if let created {
+                                    env.selectedTicketId = created.id
+                                    env.showTicketInspector = true
+                                }
+                                env.triggerRefresh()
+                            }
+                        } label: {
+                            Label("action.create_ticket", systemImage: "ticket")
+                        }
+                        .help("action.create_ticket")
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .help("Toggle message sort order")
-
-                    Button {
-                        openWindow(id: "thread-window", value: ThreadWindowContext(
-                            threadId: thread.id,
-                            ticketId: ticket?.id
-                        ))
-                    } label: {
-                        Image(systemName: "macwindow.badge.plus")
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .help("Open Thread in New Window")
 
                     Menu {
                         Menu("Labels") {
@@ -458,11 +469,44 @@ struct ThreadDetailView: View {
                                 }
                             }
                         }
+
+                        if isLongThread {
+                            Button {
+                                expandAllMessagesInThread.toggle()
+                            } label: {
+                                Label(
+                                    expandAllMessagesInThread ? "Collapse older" : "Expand all (\(totalTimelineCount))",
+                                    systemImage: expandAllMessagesInThread ? "rectangle.compress.vertical" : "rectangle.expand.vertical"
+                                )
+                            }
+                        }
+
+                        Button {
+                            env.settingsStore.data.threadSortNewestFirst.toggle()
+                        } label: {
+                            Label(
+                                env.settingsStore.data.threadSortNewestFirst ? "Sort: Oldest first" : "Sort: Newest first",
+                                systemImage: "arrow.up.arrow.down"
+                            )
+                        }
+
+                        Button {
+                            openWindow(id: "thread-window", value: ThreadWindowContext(
+                                threadId: thread.id,
+                                ticketId: ticket?.id
+                            ))
+                        } label: {
+                            Label("Open Thread in New Window", systemImage: "macwindow.badge.plus")
+                        }
+
+                        Divider()
+
                         Button {
                             showMergeSheet = true
                         } label: {
                             Label("Merge with Thread...", systemImage: "arrow.triangle.merge")
                         }
+
                         if ticket != nil {
                             Button {
                                 showLinkThreadSheet = true
@@ -470,11 +514,13 @@ struct ThreadDetailView: View {
                                 Label("Link Thread...", systemImage: "link.badge.plus")
                             }
                         }
+
                         Button {
                             showExportSheet = true
                         } label: {
                             Label("Export PDF / .eml...", systemImage: "square.and.arrow.up")
                         }
+
                         if ticket != nil {
                             Divider()
                             Button(role: .destructive) {
@@ -484,113 +530,73 @@ struct ThreadDetailView: View {
                             }
                         }
                     } label: {
-                        Image(systemName: "ellipsis.circle")
+                        Label("More", systemImage: "ellipsis.circle")
                     }
-                    .menuStyle(.borderlessButton)
-                    .fixedSize()
+                    .help("Thread options")
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func threadHeader(_ thread: EmailThread) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(SearchHighlighter.highlighted(thread.displaySubject, query: searchQuery))
+                .font(.title2.weight(.semibold))
+                .textSelection(.enabled)
 
             HStack(spacing: 8) {
-                if let replyThread = activeReplyThread,
-                   let replyLatest = activeReplyLatestMessage {
-                    let replyTicket = activeReplyTicket
-                    if let replyTicket {
-                        Button {
-                            openWindow(id: "composer", value: ComposerDraftContext(
-                                mode: .ticketReply,
-                                accountId: replyThread.accountId,
-                                threadId: replyThread.id,
-                                referenceMessageId: replyLatest.id,
-                                ticketId: replyTicket.id
-                            ))
-                        } label: {
-                            Label("action.reply_all", systemImage: "arrowshape.turn.up.left.2.fill")
-                        }
-                        .buttonStyle(.borderedProminent)
-                    } else {
-                        Button {
-                            openWindow(id: "composer", value: ComposerDraftContext(
-                                mode: .reply,
-                                accountId: replyThread.accountId,
-                                threadId: replyThread.id,
-                                referenceMessageId: replyLatest.id
-                            ))
-                        } label: {
-                            Label("action.reply", systemImage: "arrowshape.turn.up.left")
-                        }
-                        .buttonStyle(.borderedProminent)
-
-                        Button {
-                            openWindow(id: "composer", value: ComposerDraftContext(
-                                mode: .replyAll,
-                                accountId: replyThread.accountId,
-                                threadId: replyThread.id,
-                                referenceMessageId: replyLatest.id
-                            ))
-                        } label: {
-                            Label("action.reply_all", systemImage: "arrowshape.turn.up.left.2")
-                        }
-                    }
-
-                    Button {
-                        openWindow(id: "composer", value: ComposerDraftContext(
-                            mode: .forward,
-                            accountId: replyThread.accountId,
-                            threadId: replyThread.id,
-                            referenceMessageId: replyLatest.id,
-                            ticketId: replyTicket?.id
-                        ))
-                    } label: {
-                        Label("action.forward", systemImage: "arrowshape.turn.up.right")
-                    }
-
-                    let latestHasFileAttachments = (attachmentsByMessage[replyLatest.id] ?? []).contains {
-                        !Attachment.isEffectivelyInline($0, inHTML: replyLatest.bodyHTML)
-                    }
-                    Button {
-                        openWindow(id: "composer", value: ComposerDraftContext(
-                            mode: .forward,
-                            accountId: replyThread.accountId,
-                            threadId: replyThread.id,
-                            referenceMessageId: replyLatest.id,
-                            ticketId: replyTicket?.id,
-                            includeAttachments: true
-                        ))
-                    } label: {
-                        Label("Forward with Attachments", systemImage: "paperclip")
-                    }
-                    .disabled(!latestHasFileAttachments)
+                if let account {
+                    Label(account.emailAddress, systemImage: account.incomingProtocol == .imap ? "server.rack" : "tray.and.arrow.down")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
-
-                Spacer()
-
                 if let ticket {
-                    Button {
-                        env.jumpToTicket(ticketId: ticket.id, threadId: thread.id)
-                    } label: {
-                        Label("action.open_ticket", systemImage: "ticket")
+                    TicketStatusBadge(status: ticket.status, code: ticket.displayCode)
+                    TicketPriorityBadge(priority: ticket.priority)
+                    if let latest = latestMessage {
+                        let sla = TicketSLAEvaluator.evaluate(
+                            ticket: ticket,
+                            lastMessageDate: latest.date,
+                            lastMessageIsOutgoing: latest.isOutgoing,
+                            defaultSLAMinutes: env.settingsStore.data.defaultSLAMinutes,
+                            businessHours: env.settingsStore.data.slaBusinessHoursConfig
+                        )
+                        SLABadge(evaluation: sla)
                     }
-                } else if let account {
-                    Button {
+                }
+                ForEach(assignedLabels) { lbl in
+                    MailLabelPill(label: lbl) {
                         Task {
-                            let created = try? await env.ticketWorkflow.convertThreadToTicketManually(
-                                threadId: thread.id,
-                                account: account,
-                                settings: env.settingsStore.data
-                            )
-                            if let created {
-                                env.selectedTicketId = created.id
-                                env.showTicketInspector = true
-                            }
+                            try? await env.labelRepository.removeLabel(threadId: thread.id, labelId: lbl.id)
+                            await loadThread()
                             env.triggerRefresh()
                         }
-                    } label: {
-                        Label("action.create_ticket", systemImage: "ticket")
+                    }
+                }
+                if ticket == nil && !parentLinkedTickets.isEmpty {
+                    ForEach(parentLinkedTickets) { parent in
+                        Button {
+                            env.jumpToTicket(ticketId: parent.ticket.id, threadId: parent.ticket.threadId)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "link")
+                                    .font(.caption2)
+                                Text("Linked to \(parent.ticket.displayCode) (\(parent.linkLabel))")
+                                    .font(.caption.weight(.medium))
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Color.indigo.opacity(0.14), in: Capsule())
+                            .foregroundStyle(Color.indigo)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Open ticket \(parent.ticket.displayCode)")
                     }
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
     }

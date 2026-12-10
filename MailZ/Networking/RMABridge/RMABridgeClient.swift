@@ -123,6 +123,16 @@ nonisolated final class RMABridgeClient: Sendable {
         )
     }
 
+    func bulkUpdateRMA(baseURL: String, payload: RMABridgeBulkUpdateRequest) async throws -> RMABridgeBulkUpdateResponse {
+        try await request(
+            method: "POST",
+            path: "/api/v1/rma/bulk-update",
+            body: payload,
+            baseURL: baseURL,
+            timeout: 30
+        )
+    }
+
     func receiveRMA(baseURL: String, payload: RMABridgeReceiveRequest) async throws -> RMABridgeRecord {
         try await request(
             method: "POST",

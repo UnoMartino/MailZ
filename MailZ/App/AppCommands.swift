@@ -37,6 +37,17 @@ struct AppCommands: Commands {
 
         CommandGroup(after: .toolbar) {
             Divider()
+            Button("Mail") {
+                env.activeModule = .mail
+            }
+            .keyboardShortcut("1", modifiers: .command)
+
+            Button("Table") {
+                env.activeModule = .excelRMA
+            }
+            .keyboardShortcut("2", modifiers: .command)
+
+            Divider()
             Button("Reload App & UI") {
                 Task { await env.reloadApplication() }
             }

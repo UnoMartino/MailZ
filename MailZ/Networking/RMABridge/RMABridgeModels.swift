@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import SwiftUI
 
@@ -34,6 +35,29 @@ nonisolated enum RMABridgeStatusCatalog {
             return .secondary
         default:
             return .gray
+        }
+    }
+
+    static func nsBadgeColor(for status: String) -> NSColor {
+        switch status {
+        case "Zakonczone":
+            return .systemGreen
+        case "Gotowe do odbioru":
+            return .systemMint
+        case "Przyjeto do serwisu":
+            return .systemOrange
+        case "Wysłane do serwisu zewnętrznego":
+            return .systemCyan
+        case "Sprawdzono zgłoszoną usterkę":
+            return .systemPurple
+        case "Oczekuje na decyzję klienta":
+            return .systemYellow
+        case "Uwaga":
+            return .systemRed
+        case "Oczekuje na przyjecie", "Oczekuje na przyjecie (CS)":
+            return .secondaryLabelColor
+        default:
+            return .systemGray
         }
     }
 }
@@ -225,6 +249,34 @@ nonisolated struct RMABridgeUpdateRequest: Codable, Sendable {
         case sentExternalDate = "sent_external_date"
         case trackingToExternal = "tracking_to_external"
         case returnedExternalDate = "returned_external_date"
+    }
+}
+
+nonisolated struct RMABridgeBulkUpdateItem: Codable, Sendable {
+    var rowNumber: Int?
+    var rmaNumber: String?
+    var newRmaNumber: String?
+    var patch: RMABridgeUpdateRequest
+
+    enum CodingKeys: String, CodingKey {
+        case rowNumber = "row_number"
+        case rmaNumber = "rma_number"
+        case newRmaNumber = "new_rma_number"
+        case patch
+    }
+}
+
+nonisolated struct RMABridgeBulkUpdateRequest: Codable, Sendable {
+    var items: [RMABridgeBulkUpdateItem]
+}
+
+nonisolated struct RMABridgeBulkUpdateResponse: Codable, Sendable {
+    var updated: [RMABridgeRecord]
+    var updatedCount: Int
+
+    enum CodingKeys: String, CodingKey {
+        case updated
+        case updatedCount = "updated_count"
     }
 }
 

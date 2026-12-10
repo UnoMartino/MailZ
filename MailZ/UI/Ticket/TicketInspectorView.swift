@@ -8,6 +8,7 @@ struct TicketInspectorView: View {
     let ticket: Ticket?
     let threadId: UUID?
     let account: Account?
+    var onTicketUpdated: ((Ticket) -> Void)? = nil
 
     @State private var notes: [TicketNote] = []
     @State private var links: [TicketMessageLink] = []
@@ -34,6 +35,8 @@ struct TicketInspectorView: View {
     @State private var customPartNumber: String = ""
     @State private var customCustomerName: String = ""
     @State private var customRMANumber: String = ""
+    @State private var isSavingCustomFields: Bool = false
+    @State private var previewSuggestedThread: EmailThread?
     @State private var showExportSheet: Bool = false
     @State private var isPreparingExport: Bool = false
     @State private var quickLookURL: URL?
@@ -130,6 +133,44 @@ struct TicketInspectorView: View {
                 .environment(env)
             }
         }
+        .sheet(item: $previewSuggestedThread) { candidate in
+            if let ticket {
+                let defaultLabel = env.settingsStore.data.linkedThreadLabelPresets.first(where: {
+                    $0.caseInsensitiveCompare("RMA") == .orderedSame
+                }) ?? env.settingsStore.data.linkedThreadLabelPresets.first ?? "RMA"
+                SuggestedLinkPreviewSheet(
+                    candidate: candidate,
+                    linkLabel: defaultLabel,
+                    onLink: {
+                        Task {
+                            _ = try? await env.ticketWorkflow.linkThreadToTicket(
+                                ticketId: ticket.id,
+                                threadId: candidate.id,
+                                label: defaultLabel
+                            )
+                            await loadTicketDetails()
+                            env.triggerRefresh([.list, .thread, .inspector])
+                        }
+                    },
+                    onDismissSuggestion: {
+                        Task {
+                            try? await env.ticketRepository.dismissLinkSuggestion(
+                                ticketId: ticket.id,
+                                threadId: candidate.id
+                            )
+                            await loadTicketDetails()
+                        }
+                    },
+                    onOpenWindow: {
+                        openWindow(id: "thread-window", value: ThreadWindowContext(
+                            threadId: candidate.id,
+                            ticketId: nil
+                        ))
+                    }
+                )
+                .environment(env)
+            }
+        }
         .confirmationDialog(
             "Remove Ticket Designation?",
             isPresented: $showRemoveTicketConfirmation,
@@ -158,6 +199,13 @@ struct TicketInspectorView: View {
             renamingLinkId = nil
             renamingLinkLabel = ""
             notes = []
+        }
+        .onChange(of: ticket) { _, updatedTicket in
+            guard !isSavingCustomFields else { return }
+            customSerialNumber = updatedTicket?.serialNumber ?? ""
+            customPartNumber = updatedTicket?.partNumber ?? ""
+            customCustomerName = updatedTicket?.customerName ?? ""
+            customRMANumber = updatedTicket?.rmaNumber ?? ""
         }
     }
 
@@ -582,21 +630,38 @@ struct TicketInspectorView: View {
             if isDirty {
                 HStack {
                     Spacer()
-                    Button("Save Fields") {
+                    Button {
+                        guard !isSavingCustomFields else { return }
+                        isSavingCustomFields = true
                         Task {
-                            _ = try? await env.ticketWorkflow.updateCustomFields(
+                            defer { isSavingCustomFields = false }
+                            if let updated = try? await env.ticketWorkflow.updateCustomFields(
                                 ticketId: ticket.id,
                                 serialNumber: customSerialNumber,
                                 partNumber: customPartNumber,
                                 customerName: customCustomerName,
                                 rmaNumber: customRMANumber
-                            )
-                            await loadTicketDetails()
-                            env.triggerRefresh([.list, .thread, .inspector])
+                            ) {
+                                customSerialNumber = updated.serialNumber ?? ""
+                                customPartNumber = updated.partNumber ?? ""
+                                customCustomerName = updated.customerName ?? ""
+                                customRMANumber = updated.rmaNumber ?? ""
+                                onTicketUpdated?(updated)
+                                suggestedLinkThreads = (try? await env.ticketRepository.fetchSerialNumberLinkSuggestions(for: updated)) ?? []
+                                env.statusBannerMessage = "Zapisano pola własne."
+                                env.triggerRefresh([.list, .thread, .inspector])
+                            }
+                        }
+                    } label: {
+                        if isSavingCustomFields {
+                            ProgressView().controlSize(.mini)
+                        } else {
+                            Text("Save Fields")
                         }
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
+                    .disabled(isSavingCustomFields)
                 }
             }
         }
@@ -997,19 +1062,42 @@ struct TicketInspectorView: View {
                         .foregroundStyle(.secondary)
 
                     ForEach(suggestedLinkThreads) { candidate in
+                        let defaultLabel = env.settingsStore.data.linkedThreadLabelPresets.first(where: {
+                            $0.caseInsensitiveCompare("RMA") == .orderedSame
+                        }) ?? env.settingsStore.data.linkedThreadLabelPresets.first ?? "RMA"
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(candidate.displaySubject)
-                                .font(.caption.weight(.medium))
-                                .lineLimit(2)
+                            HStack(alignment: .top, spacing: 6) {
+                                Text(candidate.displaySubject)
+                                    .font(.caption.weight(.medium))
+                                    .lineLimit(2)
+                                Spacer()
+                                Button {
+                                    openWindow(id: "thread-window", value: ThreadWindowContext(
+                                        threadId: candidate.id,
+                                        ticketId: nil
+                                    ))
+                                } label: {
+                                    Image(systemName: "macwindow.badge.plus")
+                                        .font(.caption2)
+                                }
+                                .buttonStyle(.borderless)
+                                .help("Open Thread in New Window")
+                            }
                             Text("\(candidate.participantSummary) · \(candidate.messageCount) msgs")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                             HStack(spacing: 6) {
                                 Button {
-                                    let defaultLabel = env.settingsStore.data.linkedThreadLabelPresets.first(where: {
-                                        $0.caseInsensitiveCompare("RMA") == .orderedSame
-                                    }) ?? env.settingsStore.data.linkedThreadLabelPresets.first ?? "RMA"
+                                    previewSuggestedThread = candidate
+                                } label: {
+                                    Label("Preview", systemImage: "eye")
+                                        .font(.caption2)
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+
+                                Button {
                                     Task {
                                         _ = try? await env.ticketWorkflow.linkThreadToTicket(
                                             ticketId: ticket.id,
@@ -1020,7 +1108,7 @@ struct TicketInspectorView: View {
                                         env.triggerRefresh([.list, .thread, .inspector])
                                     }
                                 } label: {
-                                    Label("Link (\(env.settingsStore.data.linkedThreadLabelPresets.first ?? "RMA"))", systemImage: "link.badge.plus")
+                                    Label("Link (\(defaultLabel))", systemImage: "link.badge.plus")
                                         .font(.caption2)
                                 }
                                 .buttonStyle(.borderedProminent)
@@ -1160,13 +1248,93 @@ struct TicketInspectorView: View {
             customRMANumber = ""
             return
         }
-        customSerialNumber = ticket.serialNumber ?? ""
-        customPartNumber = ticket.partNumber ?? ""
-        customCustomerName = ticket.customerName ?? ""
-        customRMANumber = ticket.rmaNumber ?? ""
-        notes = (try? await env.ticketRepository.fetchNotes(ticketId: ticket.id)) ?? []
-        links = (try? await env.ticketRepository.fetchMessageLinks(ticketId: ticket.id)) ?? []
-        linkedThreads = (try? await env.ticketRepository.fetchLinkedThreads(ticketId: ticket.id)) ?? []
-        suggestedLinkThreads = (try? await env.ticketRepository.fetchSerialNumberLinkSuggestions(for: ticket)) ?? []
+        let freshTicket = (try? await env.ticketRepository.fetchTicket(id: ticket.id)) ?? ticket
+        if !isSavingCustomFields {
+            customSerialNumber = freshTicket.serialNumber ?? ""
+            customPartNumber = freshTicket.partNumber ?? ""
+            customCustomerName = freshTicket.customerName ?? ""
+            customRMANumber = freshTicket.rmaNumber ?? ""
+        }
+        if freshTicket != ticket {
+            onTicketUpdated?(freshTicket)
+        }
+        notes = (try? await env.ticketRepository.fetchNotes(ticketId: freshTicket.id)) ?? []
+        links = (try? await env.ticketRepository.fetchMessageLinks(ticketId: freshTicket.id)) ?? []
+        linkedThreads = (try? await env.ticketRepository.fetchLinkedThreads(ticketId: freshTicket.id)) ?? []
+        suggestedLinkThreads = (try? await env.ticketRepository.fetchSerialNumberLinkSuggestions(for: freshTicket)) ?? []
+    }
+}
+
+private struct SuggestedLinkPreviewSheet: View {
+    @Environment(AppEnvironment.self) private var env
+    @Environment(\.dismiss) private var dismiss
+
+    let candidate: EmailThread
+    let linkLabel: String
+    let onLink: () -> Void
+    let onDismissSuggestion: () -> Void
+    let onOpenWindow: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Image(systemName: "eye")
+                    .font(.title3)
+                    .foregroundStyle(Color.accentColor)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(candidate.displaySubject)
+                        .font(.headline)
+                        .lineLimit(1)
+                    Text("\(candidate.participantSummary) · \(candidate.messageCount) msgs")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer()
+                Button {
+                    onOpenWindow()
+                } label: {
+                    Label("Open in Window", systemImage: "macwindow.badge.plus")
+                }
+                .buttonStyle(.bordered)
+            }
+            .padding(14)
+
+            Divider()
+
+            ThreadDetailView(
+                threadId: candidate.id,
+                ticketId: nil,
+                searchQuery: ""
+            )
+            .environment(env)
+
+            Divider()
+
+            HStack {
+                Button("Dismiss Suggestion", role: .destructive) {
+                    onDismissSuggestion()
+                    dismiss()
+                }
+
+                Spacer()
+
+                Button("action.close") {
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
+
+                Button {
+                    onLink()
+                    dismiss()
+                } label: {
+                    Label("Link (\(linkLabel))", systemImage: "link.badge.plus")
+                }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+            }
+            .padding(14)
+        }
+        .frame(width: 780, height: 600)
     }
 }

@@ -4,8 +4,13 @@ struct CreateExcelRMASheet: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
 
-    let ticket: Ticket
+    let ticket: Ticket?
     let onCreated: (RMABridgeCreateResponse) -> Void
+
+    init(ticket: Ticket? = nil, onCreated: @escaping (RMABridgeCreateResponse) -> Void) {
+        self.ticket = ticket
+        self.onCreated = onCreated
+    }
 
     @State private var client: String = ""
     @State private var serialsText: String = ""
@@ -118,9 +123,11 @@ struct CreateExcelRMASheet: View {
         .padding(16)
         .frame(width: 520)
         .onAppear {
-            client = ticket.customerName ?? ticket.requesterName ?? ""
-            deviceName = ticket.partNumber ?? ""
-            serialsText = ticket.serialNumber ?? ""
+            if let ticket {
+                client = ticket.customerName ?? ticket.requesterName ?? ""
+                deviceName = ticket.partNumber ?? ""
+                serialsText = ticket.serialNumber ?? ""
+            }
         }
     }
 
@@ -360,24 +367,151 @@ struct ReceiveExternalRMASheet: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
 
-    let record: RMABridgeRecord
+    let record: RMABridgeRecord?
     let onUpdated: (RMABridgeRecord) -> Void
 
+    private enum ScanField: Hashable {
+        case rmaQuery
+        case serialOut
+    }
+
+    @State private var rmaQuery: String = ""
     @State private var serialOut: String = ""
+    @State private var keepOpenForNextScan: Bool = false
     @State private var isWorking: Bool = false
     @State private var errorMessage: String?
+    @State private var lastSuccessMessage: String?
+    @FocusState private var focusedField: ScanField?
+
+    init(record: RMABridgeRecord? = nil, onUpdated: @escaping (RMABridgeRecord) -> Void) {
+        self.record = record
+        self.onUpdated = onUpdated
+    }
+
+    private var previewMatches: (best: RMABridgeRecord?, pendingCount: Int, totalCount: Int) {
+        if let record {
+            return (record, 1, 1)
+        }
+        let needle = rmaQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !needle.isEmpty else { return (nil, 0, 0) }
+        let all = env.excelRMAController.allRecords
+        var matched = all.filter { !$0.externalRma.isEmpty && $0.externalRma.lowercased() == needle }
+        if matched.isEmpty {
+            matched = all.filter { !$0.externalRma.isEmpty && $0.externalRma.lowercased().contains(needle) }
+        }
+        if matched.isEmpty {
+            matched = all.filter { $0.rmaNumber.lowercased() == needle }
+        }
+        guard !matched.isEmpty else { return (nil, 0, 0) }
+
+        let sorted = matched.sorted { lhs, rhs in
+            priorityScore(for: lhs) < priorityScore(for: rhs)
+        }
+        let pendingCount = matched.filter { $0.status != "Gotowe do odbioru" && $0.status != "Zakonczone" }.count
+        return (sorted.first, pendingCount, matched.count)
+    }
+
+    private func priorityScore(for rec: RMABridgeRecord) -> Int {
+        let hasSerialOut = !rec.serialOut.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let isDone = (rec.status == "Gotowe do odbioru" || rec.status == "Zakonczone")
+        if rec.status == "Wysłane do serwisu zewnętrznego" && !hasSerialOut { return 0 }
+        if !isDone && !hasSerialOut { return 1 }
+        if !isDone { return 2 }
+        if !hasSerialOut { return 3 }
+        return 4
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Receive from External RMA (\(record.rmaNumber))")
+            Text(record.map { "Przyjmij z RMA zewnętrznego (\($0.rmaNumber))" } ?? "Przyjmij z RMA zewnętrznego")
                 .font(.headline)
 
-            Text("Sets status to 'Gotowe do odbioru', today's return date (col R), and replacement Serial Out (col F).")
+            Text("Zeskanuj najpierw Nr RMA zewnętrznego (lub Nr RMA) i naciśnij Enter, a następnie zeskanuj Nr seryjny nowego produktu i naciśnij Enter.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
-            TextField("New / Returned Serial Number (col F)", text: $serialOut)
-                .textFieldStyle(.roundedBorder)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("1. Nr RMA zewnętrznego (kol. O) lub Nr RMA (kol. A)")
+                    .font(.caption.weight(.medium))
+                TextField("Zeskanuj lub wpisz Nr RMA...", text: $rmaQuery)
+                    .textFieldStyle(.roundedBorder)
+                    .focused($focusedField, equals: .rmaQuery)
+                    .disabled(record != nil || isWorking)
+                    .onSubmit {
+                        let trimmed = rmaQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !trimmed.isEmpty else { return }
+                        errorMessage = nil
+                        focusedField = .serialOut
+                    }
+            }
+
+            let preview = previewMatches
+            if let matched = preview.best {
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(matched.rmaNumber)
+                                .font(.caption.monospaced().weight(.semibold))
+                            if !matched.client.isEmpty {
+                                Text(matched.client)
+                                    .font(.caption.weight(.medium))
+                            }
+                            if preview.totalCount > 1 {
+                                Text("pozostało \(preview.pendingCount) z \(preview.totalCount) do przyjęcia")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        let details = [matched.deviceName, matched.serialIn.isEmpty ? nil : "SN wej.: \(matched.serialIn)"]
+                            .compactMap { $0 }
+                            .filter { !$0.isEmpty }
+                            .joined(separator: " | ")
+                        if !details.isEmpty {
+                            Text(details)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    Spacer()
+                }
+                .padding(8)
+                .background(Color.green.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("2. Nr seryjny nowego / zwróconego produktu (kol. F)")
+                    .font(.caption.weight(.medium))
+                TextField("Zeskanuj lub wpisz Nr seryjny...", text: $serialOut)
+                    .textFieldStyle(.roundedBorder)
+                    .focused($focusedField, equals: .serialOut)
+                    .disabled(isWorking)
+                    .onSubmit {
+                        let trimmedQuery = rmaQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !trimmedQuery.isEmpty else {
+                            focusedField = .rmaQuery
+                            return
+                        }
+                        Task { await submit() }
+                    }
+            }
+
+            if record == nil {
+                Toggle("Tryb ciągłego skanowania (nie zamykaj po zapisie)", isOn: $keepOpenForNextScan)
+                    .font(.caption)
+            }
+
+            if let lastSuccessMessage {
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                    Text(lastSuccessMessage)
+                        .font(.caption)
+                        .foregroundStyle(.green)
+                }
+            }
 
             if let errorMessage {
                 Text(errorMessage)
@@ -388,36 +522,89 @@ struct ReceiveExternalRMASheet: View {
             HStack {
                 Spacer()
                 Button("action.cancel") { dismiss() }
+                    .controlSize(.regular)
                     .keyboardShortcut(.cancelAction)
-                Button("Confirm Return") {
+
+                Button {
                     Task { await submit() }
+                } label: {
+                    if isWorking {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Text("Przyjmij z RMA zewn.")
+                    }
                 }
                 .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.defaultAction)
-                .disabled(isWorking)
+                .controlSize(.regular)
+                .disabled(rmaQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isWorking)
             }
         }
         .padding(16)
-        .frame(width: 420)
+        .frame(width: 470)
         .onAppear {
-            serialOut = record.serialOut
+            if let record {
+                rmaQuery = record.externalRma.isEmpty ? record.rmaNumber : record.externalRma
+                serialOut = record.serialOut
+                DispatchQueue.main.async {
+                    focusedField = .serialOut
+                }
+            } else {
+                DispatchQueue.main.async {
+                    focusedField = .rmaQuery
+                }
+            }
         }
     }
 
     private func submit() async {
+        let trimmedQuery = rmaQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedQuery.isEmpty else {
+            focusedField = .rmaQuery
+            return
+        }
+
         isWorking = true
         errorMessage = nil
         defer { isWorking = false }
+
+        let payload: RMABridgeReceiveExternalRequest
+        if let record {
+            payload = RMABridgeReceiveExternalRequest(
+                rmaNumber: record.rmaNumber,
+                serialOut: serialOut.nilIfBlank
+            )
+        } else {
+            let looksLikeInternalRMA = trimmedQuery.range(of: "^\\d{10}(-\\d{2})?$", options: .regularExpression) != nil
+            if looksLikeInternalRMA {
+                payload = RMABridgeReceiveExternalRequest(
+                    rmaNumber: trimmedQuery,
+                    serialOut: serialOut.nilIfBlank
+                )
+            } else {
+                payload = RMABridgeReceiveExternalRequest(
+                    externalRma: trimmedQuery,
+                    serialOut: serialOut.nilIfBlank
+                )
+            }
+        }
+
         do {
             let updated = try await env.rmaBridge.receiveExternalRMA(
                 baseURL: env.settingsStore.data.rmaBridgeBaseURL,
-                payload: RMABridgeReceiveExternalRequest(
-                    rmaNumber: record.rmaNumber,
-                    serialOut: serialOut.nilIfBlank
-                )
+                payload: payload
             )
             onUpdated(updated)
-            dismiss()
+            if record == nil && keepOpenForNextScan {
+                let snInfo = updated.serialOut.isEmpty ? "" : " (SN: \(updated.serialOut))"
+                lastSuccessMessage = "Przyjęto \(updated.rmaNumber)\(snInfo). Gotowy na kolejny skan."
+                rmaQuery = ""
+                serialOut = ""
+                DispatchQueue.main.async {
+                    focusedField = .rmaQuery
+                }
+            } else {
+                dismiss()
+            }
         } catch {
             errorMessage = error.localizedDescription
         }

@@ -2,6 +2,27 @@ import AppKit
 import Foundation
 import Observation
 
+nonisolated enum AppWorkspaceModule: String, CaseIterable, Identifiable, Sendable {
+    case mail
+    case excelRMA
+
+    var id: String { rawValue }
+
+    var displayTitle: String {
+        switch self {
+        case .mail: return "Mail"
+        case .excelRMA: return "Table"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .mail: return "envelope"
+        case .excelRMA: return "tablecells"
+        }
+    }
+}
+
 nonisolated enum SidebarSelection: Hashable, Sendable {
     case unifiedInbox
     case accountInbox(UUID)
@@ -209,6 +230,7 @@ final class AppEnvironment {
     var threadRefreshToken: UUID = UUID()
     var inspectorRefreshToken: UUID = UUID()
     var contactsRefreshToken: UUID = UUID()
+    var activeModule: AppWorkspaceModule = .mail
     var sidebarSelection: SidebarSelection? = .unifiedInbox
     var selectedThreadId: UUID?
     var selectedTicketId: UUID?
@@ -236,6 +258,7 @@ final class AppEnvironment {
     var pendingQuickReplyAttachmentURLs: [URL] = []
     var activeExcelTrackingNumber: String = ""
     @ObservationIgnored var rmaBridgeRecordsCache: [UUID: [RMABridgeRecord]] = [:]
+    let excelRMAController = ExcelRMATableController()
 
     @ObservationIgnored private var hasBootstrapped: Bool = false
     @ObservationIgnored private var wakeObserver: (any NSObjectProtocol)?
