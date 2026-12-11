@@ -61,6 +61,7 @@ struct ExcelRMATableView: NSViewRepresentable {
 
         context.coordinator.tableView = tableView
         context.coordinator.scrollView = scrollView
+        context.coordinator.installKeyMonitor()
         context.coordinator.syncFromController(forceReload: true)
 
         scrollView.documentView = tableView
@@ -71,6 +72,10 @@ struct ExcelRMATableView: NSViewRepresentable {
         context.coordinator.controller = controller
         context.coordinator.env = env
         context.coordinator.syncFromController(forceReload: false)
+    }
+
+    static func dismantleNSView(_ nsView: NSScrollView, coordinator: Coordinator) {
+        coordinator.tearDown()
     }
 
     // MARK: - Coordinator
@@ -99,10 +104,109 @@ struct ExcelRMATableView: NSViewRepresentable {
         private var activeEditOriginalValue: String = ""
         private var isCancellingEdit: Bool = false
         private var overflowPopover: NSPopover?
+        private nonisolated(unsafe) var keyMonitor: Any?
 
         init(controller: ExcelRMATableController, env: AppEnvironment) {
             self.controller = controller
             self.env = env
+        }
+
+        deinit {
+            if let keyMonitor {
+                NSEvent.removeMonitor(keyMonitor)
+            }
+        }
+
+        func installKeyMonitor() {
+            guard keyMonitor == nil else { return }
+            keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                MainActor.assumeIsolated {
+                    guard let self else { return event }
+                    return self.handleLocalKeyEvent(event)
+                }
+            }
+        }
+
+        func tearDown() {
+            dismissOverflowPopover()
+            if let monitor = keyMonitor {
+                NSEvent.removeMonitor(monitor)
+                keyMonitor = nil
+            }
+        }
+
+        private func handleLocalKeyEvent(_ event: NSEvent) -> NSEvent? {
+            guard env.activeModule == .excelRMA,
+                  let tableView,
+                  let window = tableView.window,
+                  window.isKeyWindow,
+                  window.attachedSheet == nil else {
+                return event
+            }
+
+            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            let chars = event.charactersIgnoringModifiers?.lowercased() ?? ""
+
+            // Ctrl+; inserts today's date (YYYY-MM-DD).
+            let isCtrlOnly = flags.contains(.control) && !flags.contains(.command) && !flags.contains(.option)
+            if isCtrlOnly && (chars == ";" || event.keyCode == 41) {
+                if let textView = window.firstResponder as? NSTextView,
+                   textView.isDescendant(of: tableView) {
+                    let today = ExcelRMATableController.todayISOString()
+                    textView.insertText(today, replacementRange: textView.selectedRange())
+                    return nil
+                }
+                if !(window.firstResponder is NSTextView) {
+                    insertTodayDateInSelection()
+                    return nil
+                }
+                return event
+            }
+
+            // Cmd+Z / Cmd+Shift+Z for Excel Table Undo/Redo (leave text inputs to native text undo).
+            let hasCmd = flags.contains(.command) && !flags.contains(.control) && !flags.contains(.option)
+            if hasCmd && chars == "z" {
+                if window.firstResponder is NSTextView || window.firstResponder is NSTextField {
+                    return event
+                }
+                if flags.contains(.shift) {
+                    if controller.canRedo {
+                        performRedo()
+                        return nil
+                    }
+                } else if controller.canUndo {
+                    performUndo()
+                    return nil
+                }
+            }
+
+            return event
+        }
+
+        func insertTodayDateInSelection() {
+            let selectedRows = controller.selectedRecords
+            let targetRows = selectedRows.isEmpty
+                ? controller.primarySelectedRecord.map { [$0] } ?? []
+                : selectedRows
+            guard !targetRows.isEmpty else { return }
+
+            let targetCols = ExcelSerwisyColumn.allCases.filter { controller.selectedColumns.contains($0) }
+            let cols = targetCols.isEmpty ? [controller.activeColumn] : targetCols
+            Task { @MainActor in
+                await controller.insertTodayDate(env: env, records: targetRows, columns: cols)
+            }
+        }
+
+        func performUndo() {
+            Task { @MainActor in
+                await controller.undo(env: env)
+            }
+        }
+
+        func performRedo() {
+            Task { @MainActor in
+                await controller.redo(env: env)
+            }
         }
 
         func syncFromController(forceReload: Bool) {
@@ -480,6 +584,28 @@ struct ExcelRMATableView: NSViewRepresentable {
                 menu.addItem(pasteItem)
             }
 
+            if activeCol != .status {
+                let todayItem = NSMenuItem(
+                    title: "Wstaw dzisiejszą datę (Ctrl+;)",
+                    action: #selector(Coordinator.contextInsertTodayDate(_:)),
+                    keyEquivalent: ""
+                )
+                todayItem.target = self
+                todayItem.representedObject = (effectiveTargets, [activeCol])
+                menu.addItem(todayItem)
+            }
+
+            if controller.canUndo {
+                let undoTitle = controller.undoActionTitle.map { "Cofnij: \($0) (Cmd+Z)" } ?? "Cofnij (Cmd+Z)"
+                let undoItem = NSMenuItem(
+                    title: undoTitle,
+                    action: #selector(ExcelSpreadsheetTableView.undo(_:)),
+                    keyEquivalent: ""
+                )
+                undoItem.target = tableView
+                menu.addItem(undoItem)
+            }
+
             if effectiveTargets.count > 1 {
                 let bulkItem = NSMenuItem(
                     title: "Ustaw '\(activeCol.headerTitle)' dla zaznaczonych (\(effectiveTargets.count))...",
@@ -540,6 +666,14 @@ struct ExcelRMATableView: NSViewRepresentable {
         @objc private func contextBulkEditColumn(_ sender: NSMenuItem) {
             if let target = sender.representedObject as? BulkColumnEditTarget {
                 controller.bulkEditTarget = target
+            }
+        }
+
+        @objc private func contextInsertTodayDate(_ sender: NSMenuItem) {
+            if let (records, columns) = sender.representedObject as? ([RMABridgeRecord], [ExcelSerwisyColumn]) {
+                Task { @MainActor in
+                    await controller.insertTodayDate(env: env, records: records, columns: columns)
+                }
             }
         }
 
@@ -878,6 +1012,7 @@ final class ExcelSpreadsheetTableView: NSTableView {
     }
 
     @objc func copy(_ sender: Any?) {
+        coordinator?.dismissOverflowPopover()
         let allCols = ExcelSerwisyColumn.allCases
         let rows = selectedVisibleRows.sorted()
         let cols = selectedDataColumns.compactMap { allCols.firstIndex(of: $0) }.sorted()
@@ -888,6 +1023,7 @@ final class ExcelSpreadsheetTableView: NSTableView {
     }
 
     @objc func paste(_ sender: Any?) {
+        coordinator?.dismissOverflowPopover()
         let allCols = ExcelSerwisyColumn.allCases
         let rows = selectedVisibleRows.sorted()
         let cols = selectedDataColumns.compactMap { allCols.firstIndex(of: $0) }.sorted()
@@ -901,6 +1037,16 @@ final class ExcelSpreadsheetTableView: NSTableView {
         )
     }
 
+    @objc func undo(_ sender: Any?) {
+        coordinator?.dismissOverflowPopover()
+        coordinator?.performUndo()
+    }
+
+    @objc func redo(_ sender: Any?) {
+        coordinator?.dismissOverflowPopover()
+        coordinator?.performRedo()
+    }
+
     override func validateUserInterfaceItem(_ item: NSValidatedUserInterfaceItem) -> Bool {
         if item.action == #selector(copy(_:)) {
             return !selectedVisibleRows.isEmpty && !selectedDataColumns.isEmpty
@@ -908,6 +1054,12 @@ final class ExcelSpreadsheetTableView: NSTableView {
         if item.action == #selector(paste(_:)) {
             let hasString = (NSPasteboard.general.string(forType: .string)?.isEmpty == false)
             return hasString && (!selectedVisibleRows.isEmpty || numberOfRows > 0)
+        }
+        if item.action == #selector(undo(_:)) {
+            return coordinator?.controller.canUndo == true
+        }
+        if item.action == #selector(redo(_:)) {
+            return coordinator?.controller.canRedo == true
         }
         return super.validateUserInterfaceItem(item)
     }

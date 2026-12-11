@@ -749,7 +749,7 @@
     "Attach Files..." : {
 
     },
-    "Attach to Quick Reply" : {
+    "Attach PDF to Quick Reply" : {
 
     },
     "Attachments (%lld)" : {
@@ -1022,6 +1022,15 @@
     "Cmd+Shift+V plain paste · /shortcut template" : {
 
     },
+    "Cofnij" : {
+
+    },
+    "Cofnij (Cmd+Z)" : {
+
+    },
+    "Cofnij: %@ (Cmd+Z)" : {
+
+    },
     "Collapse older" : {
 
     },
@@ -1280,10 +1289,10 @@
     "Custom Attribution Template" : {
 
     },
-    "Custom Fields" : {
+    "Custom label (e.g. Vendor, RMA, Logistics)" : {
 
     },
-    "Custom label (e.g. Vendor, RMA, Logistics)" : {
+    "Customer" : {
 
     },
     "Dark Gray" : {
@@ -1454,7 +1463,7 @@
     "Drafts auto-save while composing messages." : {
 
     },
-    "Dwuklik: edytuj | Shift/Przeciągnij + Cmd+V: wklej z Excela" : {
+    "Dwuklik: edytuj | Ctrl+;: dziś | Cmd+V: wklej | Cmd+Z: cofnij" : {
 
     },
     "Edit" : {
@@ -1559,7 +1568,7 @@
     "External Service (optional, e.g. WD / Supermicro)" : {
 
     },
-    "Extract Serial Number, Part Number, RMA Number, and Customer from messages" : {
+    "Extract Customer from messages" : {
 
     },
     "Fault Confirmed TAK/NIE (M)" : {
@@ -2609,9 +2618,6 @@
     "Save custom fields to ticket %@" : {
 
     },
-    "Save Fields" : {
-
-    },
     "Save to Excel" : {
 
     },
@@ -3538,15 +3544,18 @@
     "Zamknij pozycje klienta" : {
 
     },
+    "Zapisano PDF i DOCX w folderze Rozliczenia." : {
+
+    },
     "Zapisz w Excelu (%lld)" : {
 
     },
-    "Zaznaczono: %lld wierszy (%@) — Cmd+V aby wkleić z Excela" : {
+    "Zaznaczono: %lld wierszy (%@) — Ctrl+;: dziś | Cmd+V: wklej | Cmd+Z: cofnij" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Zaznaczono: %1$lld wierszy (%2$@) — Cmd+V aby wkleić z Excela"
+            "value" : "Zaznaczono: %1$lld wierszy (%2$@) — Ctrl+;: dziś | Cmd+V: wklej | Cmd+Z: cofnij"
           }
         }
       }

@@ -736,22 +736,28 @@ struct GenerateCRSSheet: View {
             }
 
             if let info = generatedInfo {
+                let attachFilename = info.preferredAttachmentFilename
                 VStack(alignment: .leading, spacing: 6) {
-                    Label("Generated: \(info.filename)", systemImage: "checkmark.circle.fill")
+                    Label("Generated: \(attachFilename)", systemImage: "checkmark.circle.fill")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.green)
+                    if info.pdfFilename != nil {
+                        Text("Zapisano PDF i DOCX w folderze Rozliczenia.")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
                     if !info.includedRmas.isEmpty {
                         Text("Included RMAs: \(info.includedRmas.joined(separator: ", "))")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
                     HStack(spacing: 8) {
-                        Button("Attach to Quick Reply") {
-                            Task { await attachToQuickReply(filename: info.filename) }
+                        Button("Attach PDF to Quick Reply") {
+                            Task { await attachToQuickReply(filename: attachFilename) }
                         }
                         .buttonStyle(.borderedProminent)
                         Button("Download & Reveal") {
-                            Task { await revealInFinder(filename: info.filename) }
+                            Task { await revealInFinder(filename: attachFilename) }
                         }
                         .buttonStyle(.bordered)
                     }
@@ -773,6 +779,7 @@ struct GenerateCRSSheet: View {
                 Button("Delete Latest CRS", role: .destructive) {
                     Task { await deleteLatest() }
                 }
+                .controlSize(.regular)
                 .disabled(isWorking)
 
                 Spacer()
@@ -780,6 +787,7 @@ struct GenerateCRSSheet: View {
                 Button("action.close") {
                     dismiss()
                 }
+                .controlSize(.regular)
                 .keyboardShortcut(.cancelAction)
 
                 Button {
@@ -792,6 +800,7 @@ struct GenerateCRSSheet: View {
                     }
                 }
                 .buttonStyle(.borderedProminent)
+                .controlSize(.regular)
                 .disabled(isWorking)
             }
         }

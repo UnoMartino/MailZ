@@ -160,6 +160,12 @@ nonisolated struct BulkColumnEditTarget: Identifiable, Hashable, Sendable {
     let records: [RMABridgeRecord]
 }
 
+nonisolated struct ExcelRMAUndoEntry: Sendable {
+    let title: String
+    let undoItems: [RMABridgeBulkUpdateItem]
+    let redoItems: [RMABridgeBulkUpdateItem]
+}
+
 @Observable
 @MainActor
 final class ExcelRMATableController {
@@ -217,6 +223,25 @@ final class ExcelRMATableController {
     var crsClientTarget: String?
     var closeClientTarget: String?
     var bulkEditTarget: BulkColumnEditTarget?
+
+    private(set) var undoStack: [ExcelRMAUndoEntry] = []
+    private(set) var redoStack: [ExcelRMAUndoEntry] = []
+
+    var canUndo: Bool {
+        !undoStack.isEmpty && !isMutating
+    }
+
+    var canRedo: Bool {
+        !redoStack.isEmpty && !isMutating
+    }
+
+    var undoActionTitle: String? {
+        undoStack.last?.title
+    }
+
+    var redoActionTitle: String? {
+        redoStack.last?.title
+    }
 
     var selectedRecords: [RMABridgeRecord] {
         displayedRecords.filter { selectedRowNumbers.contains($0.rowNumber) }
@@ -326,6 +351,154 @@ final class ExcelRMATableController {
         allRecords = copy
     }
 
+    static func todayISOString() -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone.current
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: Date())
+    }
+
+    func recordUndo(title: String, before: [RMABridgeRecord], after: [RMABridgeRecord]) {
+        let beforeByRow = Dictionary(before.map { ($0.rowNumber, $0) }, uniquingKeysWith: { first, _ in first })
+        var undoItems: [RMABridgeBulkUpdateItem] = []
+        var redoItems: [RMABridgeBulkUpdateItem] = []
+
+        for afterRec in after {
+            guard let beforeRec = beforeByRow[afterRec.rowNumber], beforeRec != afterRec else { continue }
+            var undoPatch = RMABridgeUpdateRequest()
+            var redoPatch = RMABridgeUpdateRequest()
+            var undoNewRma: String?
+            var redoNewRma: String?
+            var hasDiff = false
+
+            for col in ExcelSerwisyColumn.allCases {
+                let oldVal = col.value(in: beforeRec)
+                let newVal = col.value(in: afterRec)
+                guard oldVal != newVal else { continue }
+                hasDiff = true
+                if col == .rmaNumber {
+                    undoNewRma = oldVal
+                    redoNewRma = newVal
+                } else {
+                    col.applyingValue(oldVal, to: &undoPatch)
+                    col.applyingValue(newVal, to: &redoPatch)
+                }
+            }
+
+            guard hasDiff else { continue }
+            undoItems.append(RMABridgeBulkUpdateItem(
+                rowNumber: afterRec.rowNumber,
+                rmaNumber: afterRec.rmaNumber,
+                newRmaNumber: undoNewRma,
+                patch: undoPatch
+            ))
+            redoItems.append(RMABridgeBulkUpdateItem(
+                rowNumber: beforeRec.rowNumber,
+                rmaNumber: beforeRec.rmaNumber,
+                newRmaNumber: redoNewRma,
+                patch: redoPatch
+            ))
+        }
+
+        guard !undoItems.isEmpty else { return }
+        undoStack.append(ExcelRMAUndoEntry(title: title, undoItems: undoItems, redoItems: redoItems))
+        if undoStack.count > 50 {
+            undoStack.removeFirst(undoStack.count - 50)
+        }
+        redoStack.removeAll()
+    }
+
+    func undo(env: AppEnvironment) async {
+        guard !isMutating, let entry = undoStack.popLast() else { return }
+        isMutating = true
+        errorMessage = nil
+        defer { isMutating = false }
+
+        do {
+            let res = try await env.rmaBridge.bulkUpdateRMA(
+                baseURL: env.settingsStore.data.rmaBridgeBaseURL,
+                payload: RMABridgeBulkUpdateRequest(items: entry.undoItems)
+            )
+            replaceRecordsInMemory(res.updated)
+            redoStack.append(entry)
+            env.statusBannerMessage = "Cofnięto: \(entry.title)."
+        } catch {
+            undoStack.append(entry)
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func redo(env: AppEnvironment) async {
+        guard !isMutating, let entry = redoStack.popLast() else { return }
+        isMutating = true
+        errorMessage = nil
+        defer { isMutating = false }
+
+        do {
+            let res = try await env.rmaBridge.bulkUpdateRMA(
+                baseURL: env.settingsStore.data.rmaBridgeBaseURL,
+                payload: RMABridgeBulkUpdateRequest(items: entry.redoItems)
+            )
+            replaceRecordsInMemory(res.updated)
+            undoStack.append(entry)
+            env.statusBannerMessage = "Ponowiono: \(entry.title)."
+        } catch {
+            redoStack.append(entry)
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func insertTodayDate(
+        env: AppEnvironment,
+        records: [RMABridgeRecord],
+        columns: [ExcelSerwisyColumn]
+    ) async {
+        let targetCols = columns.filter { $0 != .status }
+        guard !records.isEmpty, !targetCols.isEmpty else {
+            if !records.isEmpty {
+                env.statusBannerMessage = "Zaznacz komórkę poza kolumną Status, aby wstawić dzisiejszą datę."
+            }
+            return
+        }
+
+        let today = Self.todayISOString()
+        let beforeRecords = records
+        let items: [RMABridgeBulkUpdateItem] = records.map { rec in
+            var patch = RMABridgeUpdateRequest()
+            var newRma: String?
+            for col in targetCols {
+                if col == .rmaNumber {
+                    newRma = today
+                } else {
+                    col.applyingValue(today, to: &patch)
+                }
+            }
+            return RMABridgeBulkUpdateItem(
+                rowNumber: rec.rowNumber,
+                rmaNumber: rec.rmaNumber,
+                newRmaNumber: newRma,
+                patch: patch
+            )
+        }
+
+        isMutating = true
+        errorMessage = nil
+        defer { isMutating = false }
+
+        do {
+            let res = try await env.rmaBridge.bulkUpdateRMA(
+                baseURL: env.settingsStore.data.rmaBridgeBaseURL,
+                payload: RMABridgeBulkUpdateRequest(items: items)
+            )
+            replaceRecordsInMemory(res.updated)
+            recordUndo(title: "Dzisiejsza data (\(today))", before: beforeRecords, after: res.updated)
+            env.statusBannerMessage = "Wstawiono datę \(today) w \(res.updatedCount) wierszach."
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     func reloadData(env: AppEnvironment, fresh: Bool) async {
         isLoading = true
         errorMessage = nil
@@ -382,6 +555,7 @@ final class ExcelRMATableController {
                     payload: RMABridgeBulkUpdateRequest(items: [item])
                 )
                 replaceRecordsInMemory(res.updated)
+                recordUndo(title: "Edycja: \(column.headerTitle)", before: [record], after: res.updated)
                 env.statusBannerMessage = "Zmieniono Nr RMA: \(record.rmaNumber) -> \(trimmed)."
             } else {
                 var patch = RMABridgeUpdateRequest()
@@ -392,6 +566,7 @@ final class ExcelRMATableController {
                     patch: patch
                 )
                 replaceRecordsInMemory([updated])
+                recordUndo(title: "Edycja: \(column.headerTitle)", before: [record], after: [updated])
                 env.statusBannerMessage = "Zaktualizowano \(record.rmaNumber) (\(column.headerTitle))."
             }
         } catch {
@@ -415,6 +590,7 @@ final class ExcelRMATableController {
                     patch: RMABridgeUpdateRequest(status: newStatus)
                 )
                 replaceRecordsInMemory([updated])
+                recordUndo(title: "Zmiana statusu -> \(newStatus)", before: [single], after: [updated])
                 env.statusBannerMessage = "Zmieniono status \(single.rmaNumber) -> \(newStatus)."
             } else {
                 let items = changed.map { rec in
@@ -430,6 +606,7 @@ final class ExcelRMATableController {
                     payload: RMABridgeBulkUpdateRequest(items: items)
                 )
                 replaceRecordsInMemory(res.updated)
+                recordUndo(title: "Zmiana statusu (\(res.updatedCount) poz.)", before: changed, after: res.updated)
                 env.statusBannerMessage = "Zmieniono status w \(res.updatedCount) wierszach -> \(newStatus)."
             }
         } catch {
@@ -483,6 +660,7 @@ final class ExcelRMATableController {
                 payload: RMABridgeBulkUpdateRequest(items: items)
             )
             replaceRecordsInMemory(res.updated)
+            recordUndo(title: "Masowa edycja: \(column.headerTitle)", before: records, after: res.updated)
             env.statusBannerMessage = "Zaktualizowano '\(column.headerTitle)' w \(res.updatedCount) wierszach."
         } catch {
             errorMessage = error.localizedDescription
@@ -545,10 +723,15 @@ final class ExcelRMATableController {
         var orderedRowNumbers: [Int] = []
         var updatedCellCount = 0
 
+        var beforeRecords: [RMABridgeRecord] = []
         for (rOffset, visRowIdx) in targetRowIndices.enumerated() {
             guard visRowIdx >= 0 && visRowIdx < visibleRows.count else { continue }
             let record = visibleRows[visRowIdx]
             let srcRow = matrix[min(rOffset, matrix.count - 1)]
+
+            if itemsByRowNumber[record.rowNumber] == nil {
+                beforeRecords.append(record)
+            }
 
             var item = itemsByRowNumber[record.rowNumber] ?? RMABridgeBulkUpdateItem(
                 rowNumber: record.rowNumber,
@@ -602,6 +785,7 @@ final class ExcelRMATableController {
                 payload: RMABridgeBulkUpdateRequest(items: payloadItems)
             )
             replaceRecordsInMemory(res.updated)
+            recordUndo(title: "Wklejenie (\(updatedCellCount) kom.)", before: beforeRecords, after: res.updated)
             env.statusBannerMessage = "Wklejono \(updatedCellCount) kom. w \(res.updatedCount) wierszach w Excelu."
         } catch {
             errorMessage = error.localizedDescription
@@ -630,6 +814,7 @@ final class ExcelRMATableController {
                 payload: RMABridgeReceiveRequest(rmaNumber: record.rmaNumber)
             )
             replaceRecordsInMemory([updated])
+            recordUndo(title: "Przyjęcie: \(record.rmaNumber)", before: [record], after: [updated])
             env.statusBannerMessage = "Przyjęto \(record.rmaNumber) do serwisu."
         } catch {
             errorMessage = error.localizedDescription

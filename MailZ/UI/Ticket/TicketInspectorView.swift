@@ -31,10 +31,7 @@ struct TicketInspectorView: View {
     @State private var renamingLinkId: UUID?
     @State private var renamingLinkLabel: String = ""
     @State private var suggestedLinkThreads: [EmailThread] = []
-    @State private var customSerialNumber: String = ""
-    @State private var customPartNumber: String = ""
     @State private var customCustomerName: String = ""
-    @State private var customRMANumber: String = ""
     @State private var isSavingCustomFields: Bool = false
     @State private var previewSuggestedThread: EmailThread?
     @State private var showExportSheet: Bool = false
@@ -202,10 +199,7 @@ struct TicketInspectorView: View {
         }
         .onChange(of: ticket) { _, updatedTicket in
             guard !isSavingCustomFields else { return }
-            customSerialNumber = updatedTicket?.serialNumber ?? ""
-            customPartNumber = updatedTicket?.partNumber ?? ""
             customCustomerName = updatedTicket?.customerName ?? ""
-            customRMANumber = updatedTicket?.rmaNumber ?? ""
         }
     }
 
@@ -574,18 +568,12 @@ struct TicketInspectorView: View {
 
     @ViewBuilder
     private func customFieldsSection(_ ticket: Ticket) -> some View {
-        let currentSN = ticket.serialNumber ?? ""
-        let currentPN = ticket.partNumber ?? ""
         let currentCust = ticket.customerName ?? ""
-        let currentRMA = ticket.rmaNumber ?? ""
-        let isDirty = customSerialNumber.trimmingCharacters(in: .whitespacesAndNewlines) != currentSN
-            || customPartNumber.trimmingCharacters(in: .whitespacesAndNewlines) != currentPN
-            || customCustomerName.trimmingCharacters(in: .whitespacesAndNewlines) != currentCust
-            || customRMANumber.trimmingCharacters(in: .whitespacesAndNewlines) != currentRMA
+        let isDirty = customCustomerName.trimmingCharacters(in: .whitespacesAndNewlines) != currentCust
 
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label("Custom Fields", systemImage: "list.bullet.rectangle")
+                Label("Customer", systemImage: "person.text.rectangle")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -597,18 +585,9 @@ struct TicketInspectorView: View {
                             from: msgs,
                             fallbackSubject: "\(ticket.subject)\n\(notesText)"
                         )
-                        if let sn = extracted.serialNumber, customSerialNumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            customSerialNumber = sn
-                        }
-                        if let pn = extracted.partNumber, customPartNumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            customPartNumber = pn
-                        }
                         if let cust = extracted.customerName ?? ticket.requesterName,
                            customCustomerName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             customCustomerName = cust
-                        }
-                        if let rma = extracted.rmaNumber, customRMANumber.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            customRMANumber = rma
                         }
                     }
                 } label: {
@@ -617,15 +596,10 @@ struct TicketInspectorView: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
-                .help("Extract Serial Number, Part Number, RMA Number, and Customer from messages")
+                .help("Extract Customer from messages")
             }
 
-            VStack(alignment: .leading, spacing: 8) {
-                customFieldRow("Serial Number", text: $customSerialNumber)
-                customFieldRow("Part Number", text: $customPartNumber)
-                customFieldRow("RMA Number", text: $customRMANumber)
-                customFieldRow("Customer", text: $customCustomerName)
-            }
+            customFieldRow("Customer", text: $customCustomerName)
 
             if isDirty {
                 HStack {
@@ -637,18 +611,15 @@ struct TicketInspectorView: View {
                             defer { isSavingCustomFields = false }
                             if let updated = try? await env.ticketWorkflow.updateCustomFields(
                                 ticketId: ticket.id,
-                                serialNumber: customSerialNumber,
-                                partNumber: customPartNumber,
+                                serialNumber: ticket.serialNumber,
+                                partNumber: ticket.partNumber,
                                 customerName: customCustomerName,
-                                rmaNumber: customRMANumber
+                                rmaNumber: ticket.rmaNumber
                             ) {
-                                customSerialNumber = updated.serialNumber ?? ""
-                                customPartNumber = updated.partNumber ?? ""
                                 customCustomerName = updated.customerName ?? ""
-                                customRMANumber = updated.rmaNumber ?? ""
                                 onTicketUpdated?(updated)
                                 suggestedLinkThreads = (try? await env.ticketRepository.fetchSerialNumberLinkSuggestions(for: updated)) ?? []
-                                env.statusBannerMessage = "Zapisano pola własne."
+                                env.statusBannerMessage = "Zapisano klienta."
                                 env.triggerRefresh([.list, .thread, .inspector])
                             }
                         }
@@ -656,7 +627,7 @@ struct TicketInspectorView: View {
                         if isSavingCustomFields {
                             ProgressView().controlSize(.mini)
                         } else {
-                            Text("Save Fields")
+                            Text("Save")
                         }
                     }
                     .buttonStyle(.borderedProminent)
@@ -1242,18 +1213,12 @@ struct TicketInspectorView: View {
             links = []
             linkedThreads = []
             suggestedLinkThreads = []
-            customSerialNumber = ""
-            customPartNumber = ""
             customCustomerName = ""
-            customRMANumber = ""
             return
         }
         let freshTicket = (try? await env.ticketRepository.fetchTicket(id: ticket.id)) ?? ticket
         if !isSavingCustomFields {
-            customSerialNumber = freshTicket.serialNumber ?? ""
-            customPartNumber = freshTicket.partNumber ?? ""
             customCustomerName = freshTicket.customerName ?? ""
-            customRMANumber = freshTicket.rmaNumber ?? ""
         }
         if freshTicket != ticket {
             onTicketUpdated?(freshTicket)

@@ -396,6 +396,7 @@ nonisolated struct RMABridgeGenerateCrsRequest: Codable, Sendable {
 
 nonisolated struct RMABridgeCrsInfo: Codable, Sendable, Equatable {
     var filename: String
+    var pdfFilename: String?
     var crsNumber: String
     var client: String?
     var language: String
@@ -403,8 +404,13 @@ nonisolated struct RMABridgeCrsInfo: Codable, Sendable, Equatable {
     var modifiedAt: String?
     var includedRmas: [String]
 
+    var preferredAttachmentFilename: String {
+        pdfFilename ?? filename
+    }
+
     enum CodingKeys: String, CodingKey {
         case filename
+        case pdfFilename = "pdf_filename"
         case crsNumber = "crs_number"
         case client
         case language

@@ -80,6 +80,9 @@ struct ExcelRMAModuleView: View {
         }
         .sheet(isPresented: $controller.showReceiveScanSheet) {
             ReceiveScanRMASheet(initialSerialOrRMA: controller.primarySelectedRecord?.serialIn ?? "") { updated in
+                let before = controller.allRecords.filter { $0.rowNumber == updated.rowNumber }
+                controller.replaceRecordsInMemory([updated])
+                controller.recordUndo(title: "Przyjęcie: \(updated.rmaNumber)", before: before, after: [updated])
                 controller.selectSingleRow(updated, column: .rmaNumber)
                 env.statusBannerMessage = "Przyjęto do serwisu: \(updated.rmaNumber) (\(updated.serialIn))."
                 Task { await controller.reloadData(env: env, fresh: true) }
@@ -88,14 +91,18 @@ struct ExcelRMAModuleView: View {
         }
         .sheet(item: $controller.editingRowRecord) { rec in
             EditExcelRMASheet(record: rec) { updated in
+                let before = controller.allRecords.filter { $0.rowNumber == updated.rowNumber }
                 controller.replaceRecordsInMemory([updated])
+                controller.recordUndo(title: "Edycja wiersza \(updated.rmaNumber)", before: before, after: [updated])
                 env.statusBannerMessage = "Zapisano zmiany w RMA \(updated.rmaNumber)."
             }
             .environment(env)
         }
         .sheet(isPresented: $controller.showReceiveExternalScanSheet) {
             ReceiveExternalRMASheet(record: nil) { updated in
+                let before = controller.allRecords.filter { $0.rowNumber == updated.rowNumber }
                 controller.replaceRecordsInMemory([updated])
+                controller.recordUndo(title: "RMA zewn.: \(updated.rmaNumber)", before: before, after: [updated])
                 controller.selectSingleRow(updated, column: .serialOut)
                 env.statusBannerMessage = "Przyjęto z serwisu zewn.: \(updated.rmaNumber)."
                 Task { await controller.reloadData(env: env, fresh: true) }
@@ -105,6 +112,7 @@ struct ExcelRMAModuleView: View {
         .sheet(item: $controller.receivingExternalRecord) { rec in
             ReceiveExternalRMASheet(record: rec) { updated in
                 controller.replaceRecordsInMemory([updated])
+                controller.recordUndo(title: "RMA zewn.: \(updated.rmaNumber)", before: [rec], after: [updated])
                 env.statusBannerMessage = "Przyjęto z serwisu zewn.: \(updated.rmaNumber)."
             }
             .environment(env)
@@ -142,6 +150,10 @@ struct ExcelRMAModuleView: View {
         )) {
             if let client = controller.closeClientTarget {
                 CloseClientRMASheet(clientName: client, scopeRmaNumbers: nil) { closeRes, syncRes in
+                    let touchedRows = Set(closeRes.updated.map(\.rowNumber))
+                    let before = controller.allRecords.filter { touchedRows.contains($0.rowNumber) }
+                    controller.replaceRecordsInMemory(closeRes.updated)
+                    controller.recordUndo(title: "Zamknięcie pozycji (\(closeRes.updatedCount))", before: before, after: closeRes.updated)
                     var msg = "Zamknięto \(closeRes.updatedCount) poz. (list: \(closeRes.trackingNumber))."
                     if let syncRes {
                         msg += " Zaktualizowano SN: \(syncRes.updatedCount)."
@@ -207,11 +219,11 @@ struct ExcelRMAModuleView: View {
             Spacer()
 
             if selectedCount > 1 {
-                Text("Zaznaczono: \(selectedCount) wierszy (\(controller.activeColumn.headerTitle)) — Cmd+V aby wkleić z Excela")
+                Text("Zaznaczono: \(selectedCount) wierszy (\(controller.activeColumn.headerTitle)) — Ctrl+;: dziś | Cmd+V: wklej | Cmd+Z: cofnij")
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(Color.accentColor)
             } else {
-                Text("Dwuklik: edytuj | Shift/Przeciągnij + Cmd+V: wklej z Excela")
+                Text("Dwuklik: edytuj | Ctrl+;: dziś | Cmd+V: wklej | Cmd+Z: cofnij")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }

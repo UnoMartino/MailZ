@@ -223,6 +223,14 @@ struct MainSplitView: View {
                     .disabled(selectedRecord == nil)
 
                     Button {
+                        Task { await rmaController.undo(env: env) }
+                    } label: {
+                        Label("Cofnij", systemImage: "arrow.uturn.backward")
+                    }
+                    .help(rmaController.undoActionTitle.map { "Cofnij: \($0) (Cmd+Z)" } ?? "Cofnij (Cmd+Z)")
+                    .disabled(!rmaController.canUndo)
+
+                    Button {
                         Task { await rmaController.reloadData(env: env, fresh: true) }
                     } label: {
                         if rmaController.isLoading || rmaController.isMutating {
