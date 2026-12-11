@@ -127,6 +127,13 @@ nonisolated struct MessageWindowContext: Codable, Hashable, Sendable {
     var messageId: UUID
 }
 
+nonisolated struct DispatchWindowContext: Codable, Hashable, Sendable {
+    var clientName: String? = nil
+    var preselectedRmaNumbers: [String] = []
+    var preferredTicketId: UUID? = nil
+    var preferredThreadId: UUID? = nil
+}
+
 nonisolated struct RefreshScope: OptionSet, Sendable {
     let rawValue: Int
 

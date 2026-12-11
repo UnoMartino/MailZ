@@ -4,6 +4,7 @@ import SwiftUI
 struct ExcelRMAModuleView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         @Bindable var controller = env.excelRMAController
@@ -189,6 +190,15 @@ struct ExcelRMAModuleView: View {
     private var filterBar: some View {
         @Bindable var controller = env.excelRMAController
         let selectedCount = controller.selectedRowNumbers.count
+        let readyRows = controller.allRecords.filter { $0.status == "Gotowe do odbioru" }
+        let readyClientsList: [(client: String, count: Int)] = {
+            var map: [String: Int] = [:]
+            for r in readyRows where !r.client.isEmpty {
+                map[r.client, default: 0] += 1
+            }
+            return map.map { (client: $0.key, count: $0.value) }
+                .sorted { $0.client.localizedCaseInsensitiveCompare($1.client) == .orderedAscending }
+        }()
 
         return HStack(spacing: 10) {
             Picker("Status", selection: $controller.statusFilter) {
@@ -208,6 +218,30 @@ struct ExcelRMAModuleView: View {
             }
             .frame(width: 170)
             .controlSize(.small)
+
+            if !readyRows.isEmpty {
+                Menu {
+                    ForEach(readyClientsList, id: \.client) { item in
+                        Button("\(item.client) (\(item.count))") {
+                            openWindow(
+                                id: "dispatch-rma",
+                                value: DispatchWindowContext(clientName: item.client)
+                            )
+                        }
+                    }
+                    Divider()
+                    Button("Filtruj: Gotowe do odbioru") {
+                        controller.statusFilter = "Gotowe do odbioru"
+                    }
+                } label: {
+                    Label("Do wydania (\(readyRows.count))", systemImage: "shippingbox.fill")
+                        .font(.caption.weight(.semibold))
+                }
+                .menuStyle(.borderedButton)
+                .controlSize(.small)
+                .tint(.mint)
+                .help("Klienci z pozycjami 'Gotowe do odbioru' — kliknij aby otworzyć Wydanie / Wysyłka")
+            }
 
             if !controller.statusFilter.isEmpty || !controller.clientFilter.isEmpty || !controller.searchText.isEmpty {
                 Button("Wyczyść") {

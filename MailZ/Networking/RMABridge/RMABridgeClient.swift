@@ -201,6 +201,32 @@ nonisolated final class RMABridgeClient: Sendable {
         )
     }
 
+    func listCRS(baseURL: String, client: String? = nil, limit: Int = 30) async throws -> RMABridgeCrsListResponse {
+        var items: [URLQueryItem] = [
+            URLQueryItem(name: "limit", value: String(limit))
+        ]
+        if let client, !client.isEmpty {
+            items.append(URLQueryItem(name: "client", value: client))
+        }
+        return try await request(
+            method: "GET",
+            path: "/api/v1/crs/list",
+            queryItems: items,
+            baseURL: baseURL
+        )
+    }
+
+    func printCRS(baseURL: String, filename: String, printerName: String? = nil, copies: Int = 1) async throws -> RMABridgePrintCrsResponse {
+        let encoded = encodePathSegment(filename)
+        return try await request(
+            method: "POST",
+            path: "/api/v1/crs/\(encoded)/print",
+            body: RMABridgePrintCrsRequest(printerName: printerName, copies: copies),
+            baseURL: baseURL,
+            timeout: 45
+        )
+    }
+
     func deleteLatestCRS(baseURL: String) async throws -> RMABridgeCrsInfo {
         try await request(
             method: "DELETE",

@@ -8,6 +8,7 @@ struct RMABridgeSettingsTab: View {
     @State private var healthResult: RMABridgeHealth?
     @State private var testError: String?
     @State private var tokenSavedNotice: String?
+    @State private var templates: [CannedResponse] = []
 
     var body: some View {
         @Bindable var store = env.settingsStore
@@ -94,11 +95,98 @@ struct RMABridgeSettingsTab: View {
                     .padding(.top, 4)
                 }
             }
+
+            Section("Printing & Client Dispatch Profiles") {
+                TextField("Default Windows Printer", text: $store.data.rmaDefaultPrinterName)
+                    .textFieldStyle(.roundedBorder)
+
+                if store.data.clientDispatchProfiles.isEmpty {
+                    Text("Configure default CRS language, printer copies, email template, and ticket close behavior per client.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach($store.data.clientDispatchProfiles) { $profile in
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 8) {
+                                TextField("Client name (e.g. Cloudferro)", text: $profile.clientName)
+                                    .textFieldStyle(.roundedBorder)
+
+                                if !env.excelRMAController.distinctClients.isEmpty {
+                                    Menu {
+                                        ForEach(env.excelRMAController.distinctClients, id: \.self) { name in
+                                            Button(name) {
+                                                profile.clientName = name
+                                            }
+                                        }
+                                    } label: {
+                                        Label("Pick", systemImage: "chevron.down.circle")
+                                    }
+                                    .menuStyle(.borderlessButton)
+                                    .fixedSize()
+                                }
+
+                                Button(role: .destructive) {
+                                    store.data.clientDispatchProfiles.removeAll { $0.id == profile.id }
+                                } label: {
+                                    Image(systemName: "trash")
+                                }
+                                .buttonStyle(.borderless)
+                                .help("Remove profile")
+                            }
+
+                            HStack(spacing: 12) {
+                                Picker("CRS", selection: $profile.crsMode) {
+                                    ForEach(DispatchCRSMode.allCases) { mode in
+                                        Text(mode.displayTitle).tag(mode)
+                                    }
+                                }
+                                .frame(width: 170)
+
+                                Picker("Mail Template", selection: $profile.emailTemplateShortcut) {
+                                    Text("Bez maila").tag("")
+                                    ForEach(templates) { tpl in
+                                        Text("\(tpl.shortcut) — \(tpl.title)").tag(tpl.shortcut)
+                                    }
+                                }
+                            }
+
+                            HStack(spacing: 16) {
+                                Toggle("Print CRS", isOn: $profile.autoPrintCRS)
+                                    .toggleStyle(.checkbox)
+
+                                Stepper("Copies: \(profile.printCopies)", value: $profile.printCopies, in: 1...10)
+                                    .disabled(!profile.autoPrintCRS)
+
+                                Toggle("Sync SN", isOn: $profile.syncSerialsOnClose)
+                                    .toggleStyle(.checkbox)
+
+                                Toggle("Close Tickets", isOn: $profile.closeMailZTickets)
+                                    .toggleStyle(.checkbox)
+                            }
+                            .font(.caption)
+                        }
+                        .padding(10)
+                        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+                    }
+                }
+
+                HStack {
+                    Button {
+                        store.data.clientDispatchProfiles.append(ClientDispatchProfile())
+                    } label: {
+                        Label("Add Client Profile", systemImage: "plus")
+                    }
+                    .controlSize(.regular)
+
+                    Spacer()
+                }
+            }
         }
         .formStyle(.grouped)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task {
             apiToken = env.rmaBridge.loadToken()
+            templates = (try? await env.assetRepository.fetchAllCannedResponses()) ?? []
         }
     }
 

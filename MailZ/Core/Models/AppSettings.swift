@@ -113,6 +113,33 @@ nonisolated struct SLABusinessHoursConfig: Codable, Hashable, Sendable {
     var holidays: [String] = []
 }
 
+nonisolated enum DispatchCRSMode: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
+    case none
+    case pl
+    case ang
+
+    var id: String { rawValue }
+
+    var displayTitle: String {
+        switch self {
+        case .none: return "Bez CRS"
+        case .pl: return "CRS PL"
+        case .ang: return "CRS ANG"
+        }
+    }
+}
+
+nonisolated struct ClientDispatchProfile: Identifiable, Codable, Hashable, Sendable {
+    var id: UUID = UUID()
+    var clientName: String = ""
+    var crsMode: DispatchCRSMode = .pl
+    var autoPrintCRS: Bool = true
+    var printCopies: Int = 1
+    var emailTemplateShortcut: String = ""
+    var syncSerialsOnClose: Bool = true
+    var closeMailZTickets: Bool = true
+}
+
 nonisolated struct AppSettingsData: Codable, Sendable, Equatable {
     var attributionStyle: AttributionStyle = .simple
     var customAttributionTemplate: String = "On {{date}}, {{sender_name}} <{{sender_email}}> (CC: {{cc}}) wrote regarding \"{{subject}}\":"
@@ -164,6 +191,16 @@ nonisolated struct AppSettingsData: Codable, Sendable, Equatable {
     var warnMissingAttachmentOnSend: Bool = true
     var rmaBridgeEnabled: Bool = false
     var rmaBridgeBaseURL: String = "http://100.64.0.5:8765"
+    var rmaDefaultPrinterName: String = "RICOH"
+    var clientDispatchProfiles: [ClientDispatchProfile] = []
+
+    func dispatchProfile(forClient name: String) -> ClientDispatchProfile? {
+        let cleaned = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return nil }
+        return clientDispatchProfiles.first {
+            $0.clientName.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(cleaned) == .orderedSame
+        }
+    }
 
     var slaBusinessHoursConfig: SLABusinessHoursConfig {
         SLABusinessHoursConfig(
@@ -324,6 +361,8 @@ nonisolated struct AppSettingsData: Codable, Sendable, Equatable {
         warnMissingAttachmentOnSend = try c.decodeIfPresent(Bool.self, forKey: .warnMissingAttachmentOnSend) ?? true
         rmaBridgeEnabled = try c.decodeIfPresent(Bool.self, forKey: .rmaBridgeEnabled) ?? false
         rmaBridgeBaseURL = try c.decodeIfPresent(String.self, forKey: .rmaBridgeBaseURL) ?? "http://100.64.0.5:8765"
+        rmaDefaultPrinterName = try c.decodeIfPresent(String.self, forKey: .rmaDefaultPrinterName) ?? "RICOH"
+        clientDispatchProfiles = try c.decodeIfPresent([ClientDispatchProfile].self, forKey: .clientDispatchProfiles) ?? []
     }
 }
 

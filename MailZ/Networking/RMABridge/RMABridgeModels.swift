@@ -420,6 +420,34 @@ nonisolated struct RMABridgeCrsInfo: Codable, Sendable, Equatable {
     }
 }
 
+nonisolated struct RMABridgeCrsListResponse: Codable, Sendable {
+    var items: [RMABridgeCrsInfo]
+}
+
+nonisolated struct RMABridgePrintCrsRequest: Codable, Sendable {
+    var printerName: String?
+    var copies: Int = 1
+
+    enum CodingKeys: String, CodingKey {
+        case printerName = "printer_name"
+        case copies
+    }
+}
+
+nonisolated struct RMABridgePrintCrsResponse: Codable, Sendable {
+    var filename: String
+    var printerName: String
+    var copies: Int
+    var status: String
+
+    enum CodingKeys: String, CodingKey {
+        case filename
+        case printerName = "printer_name"
+        case copies
+        case status
+    }
+}
+
 nonisolated struct RMABridgeTxtAttachment: Codable, Sendable, Equatable {
     var rmaNumber: String
     var filename: String

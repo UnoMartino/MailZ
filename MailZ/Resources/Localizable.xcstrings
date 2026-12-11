@@ -10,6 +10,9 @@
     "· %@" : {
 
     },
+    "(%@)" : {
+
+    },
     "(edited)" : {
 
     },
@@ -36,6 +39,16 @@
     },
     "/keyword" : {
 
+    },
+    "%@ — %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ — %2$@"
+          }
+        }
+      }
     },
     "%@ · %lld messages" : {
       "localizations" : {
@@ -66,6 +79,19 @@
           }
         }
       }
+    },
+    "%@ (%lld)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (%2$lld)"
+          }
+        }
+      }
+    },
+    "%@ (0)" : {
+
     },
     "%@ %@" : {
       "localizations" : {
@@ -106,6 +132,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@. %2$@"
+          }
+        }
+      }
+    },
+    "%@%@%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@%2$@%3$@"
           }
         }
       }
@@ -157,16 +193,35 @@
     "1. Nr RMA zewnętrznego (kol. O) lub Nr RMA (kol. A)" : {
 
     },
+    "1. Pozycje gotowe do odbioru (%lld / %lld zaznaczonych)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "1. Pozycje gotowe do odbioru (%1$lld / %2$lld zaznaczonych)"
+          }
+        }
+      }
+    },
     "2 hours" : {
 
     },
     "2. Nr seryjny nowego / zwróconego produktu (kol. F)" : {
 
     },
+    "2. Rozliczenie CRS i wydruk na %@ (Faza A — przed pakowaniem)" : {
+
+    },
     "3 hours" : {
 
     },
+    "3. List przewozowy i zamknięcie w Excelu (Faza B)" : {
+
+    },
     "4 hours" : {
+
+    },
+    "4. Powiadomienie mailowe (opcjonalnie, 1 wybrany wątek)" : {
 
     },
     "8 hours" : {
@@ -683,6 +738,9 @@
     "Add canned responses in Settings." : {
 
     },
+    "Add Client Profile" : {
+
+    },
     "Add condition" : {
 
     },
@@ -707,7 +765,13 @@
     "Aktualizuj Numery Seryjne" : {
 
     },
+    "Aktualizuj Numery_seryjne.xlsm" : {
+
+    },
     "Aktualizuj SN" : {
+
+    },
+    "Aktywny CRS: %@" : {
 
     },
     "All" : {
@@ -720,6 +784,9 @@
 
     },
     "Always sent in CC (even if matching the From address). Incoming copies with the same Message-ID are automatically deduplicated to prevent ticket loops." : {
+
+    },
+    "Anuluj" : {
 
     },
     "API Bearer Token" : {
@@ -759,6 +826,9 @@
 
     },
     "Attachments Folder Size" : {
+
+    },
+    "Attachments:" : {
 
     },
     "attribution.outlook.cc" : {
@@ -959,6 +1029,9 @@
     "BCC: %@" : {
 
     },
+    "Bez maila" : {
+
+    },
     "Block remote images in incoming emails by default" : {
 
     },
@@ -966,6 +1039,9 @@
 
     },
     "Brak pasujących wierszy" : {
+
+    },
+    "Brak pozycji Gotowe do odbioru" : {
 
     },
     "Calculating storage usage..." : {
@@ -1004,6 +1080,9 @@
     "Client (Klient)" : {
 
     },
+    "Client name (e.g. Cloudferro)" : {
+
+    },
     "Client: %@" : {
 
     },
@@ -1017,6 +1096,9 @@
 
     },
     "Close Positions" : {
+
+    },
+    "Close Tickets" : {
 
     },
     "Cmd+Shift+V plain paste · /shortcut template" : {
@@ -1247,6 +1329,9 @@
     "Conditions" : {
 
     },
+    "Configure default CRS language, printer copies, email template, and ticket close behavior per client." : {
+
+    },
     "Connection Status" : {
 
     },
@@ -1257,6 +1342,9 @@
 
     },
     "Convert to Ticket automatically" : {
+
+    },
+    "Copies: %lld" : {
 
     },
     "Core" : {
@@ -1283,7 +1371,13 @@
     "CRS" : {
 
     },
+    "CRS i druk na %@ · list przewozowy, zamknięcie w Excelu i wysyłka maila" : {
+
+    },
     "CRS Settlement (Rozliczenie serwisowe)" : {
+
+    },
+    "CRS:" : {
 
     },
     "Custom Attribution Template" : {
@@ -1329,6 +1423,9 @@
 
     },
     "Default Status After Agent Reply" : {
+
+    },
+    "Default Windows Printer" : {
 
     },
     "Defaults" : {
@@ -1451,7 +1548,19 @@
     "Display Name" : {
 
     },
+    "Do wydania (%lld)" : {
+
+    },
+    "Docelowy wątek odpowiedzi (1 mail)" : {
+
+    },
+    "Dołącz PDF CRS" : {
+
+    },
     "Done" : {
+
+    },
+    "Dopasowany do wybranych RMA" : {
 
     },
     "Download & Reveal" : {
@@ -1461,6 +1570,9 @@
 
     },
     "Drafts auto-save while composing messages." : {
+
+    },
+    "Drukuj na %@" : {
 
     },
     "Dwuklik: edytuj | Ctrl+;: dziś | Cmd+V: wklej | Cmd+Z: cofnij" : {
@@ -1599,6 +1711,9 @@
 
     },
     "Filter by /shortcut or title" : {
+
+    },
+    "Filtruj: Gotowe do odbioru" : {
 
     },
     "First / Last" : {
@@ -1750,6 +1865,12 @@
     "Generated: %@" : {
 
     },
+    "Generuj CRS" : {
+
+    },
+    "Generuj i drukuj" : {
+
+    },
     "Generuj Rozliczenie CRS" : {
 
     },
@@ -1871,7 +1992,16 @@
     "Keep in Inbox" : {
 
     },
+    "Klienci z pozycjami 'Gotowe do odbioru' — kliknij aby otworzyć Wydanie / Wysyłka" : {
+
+    },
     "Klient" : {
+
+    },
+    "Klient:" : {
+
+    },
+    "Kopie: %lld" : {
 
     },
     "Kopiuj" : {
@@ -1980,6 +2110,9 @@
 
     },
     "Mail" : {
+
+    },
+    "Mail Template" : {
 
     },
     "MailZ" : {
@@ -2127,6 +2260,9 @@
     "Newest message on top" : {
 
     },
+    "Nie znaleziono pasującego wątku w MailZ dla zaznaczonych RMA/SN. Wybierz inny szablon lub utwórz wiadomość ręcznie." : {
+
+    },
     "No" : {
 
     },
@@ -2229,13 +2365,25 @@
     "Nowy status" : {
 
     },
+    "Nr listu przewozowego (opcjonalny — np. z skanera lub pusty)" : {
+
+    },
     "Nr seryjny lub RMA..." : {
+
+    },
+    "Odbiór osobisty" : {
 
     },
     "Odśwież" : {
 
     },
+    "Odśwież dane z Excela i listy CRS" : {
+
+    },
     "Odśwież dane z SERWISOWY2026.xlsm" : {
+
+    },
+    "Odznacz" : {
 
     },
     "of the following conditions:" : {
@@ -2283,13 +2431,31 @@
     "Original Colors" : {
 
     },
+    "Oryginalne kolory" : {
+
+    },
+    "Ostatnie CRS klienta (dopasowanie po numerach RMA):" : {
+
+    },
+    "Otwórz kreator Wydanie / Wysyłka (CRS, wydruk RICOH, list przewozowy, mail)" : {
+
+    },
+    "Otwórz okno Wydanie / Wysyłka dla %@" : {
+
+    },
     "Otwórz Ustawienia..." : {
+
+    },
+    "Otwórz w Composerze" : {
 
     },
     "Outgoing (SMTP)" : {
 
     },
     "Outgoing Server (SMTP)" : {
+
+    },
+    "Oznacz tickety w MailZ jako Closed" : {
 
     },
     "Paragraph Style" : {
@@ -2313,10 +2479,28 @@
     "Paste without Formatting (Cmd+Shift+V)" : {
 
     },
+    "PDF" : {
+
+    },
     "Phone" : {
 
     },
+    "Pick" : {
+
+    },
     "Pink" : {
+
+    },
+    "Podgląd i potwierdź wysyłkę..." : {
+
+    },
+    "Podgląd i potwierdzenie wysyłki" : {
+
+    },
+    "Podgląd PDF" : {
+
+    },
+    "Podgląd wiadomości" : {
 
     },
     "Polish (Rozliczenie serwisowe.docx)" : {
@@ -2395,6 +2579,9 @@
     "Positions to create: %lld" : {
 
     },
+    "Potwierdź i wyślij" : {
+
+    },
     "pozostało %lld z %lld do przyjęcia" : {
       "localizations" : {
         "en" : {
@@ -2415,6 +2602,12 @@
 
     },
     "Preview Subject" : {
+
+    },
+    "Print CRS" : {
+
+    },
+    "Printing & Client Dispatch Profiles" : {
 
     },
     "Priority" : {
@@ -2531,6 +2724,9 @@
     "Remove preset" : {
 
     },
+    "Remove profile" : {
+
+    },
     "Remove Ticket Designation" : {
 
     },
@@ -2583,6 +2779,9 @@
 
     },
     "RMA zewn." : {
+
+    },
+    "RMA: %@" : {
 
     },
     "Row %lld" : {
@@ -3131,6 +3330,9 @@
     "Split into New Thread" : {
 
     },
+    "Sprawdź ostateczny wygląd wiadomości oraz zmiany przed wysłaniem do klienta." : {
+
+    },
     "SQLite Database Size" : {
 
     },
@@ -3185,6 +3387,9 @@
     "Switching Demo Mode swaps between mailz.sqlite (production) and mailz-demo.sqlite (isolated demo workspace and attachments) without affecting real accounts or emails." : {
 
     },
+    "Sync SN" : {
+
+    },
     "Synchronizing..." : {
 
     },
@@ -3192,6 +3397,15 @@
 
     },
     "System notifications for new emails" : {
+
+    },
+    "Szablon CRS" : {
+
+    },
+    "Szablon wiadomości" : {
+
+    },
+    "Szablon:" : {
 
     },
     "Szukaj PN" : {
@@ -3450,6 +3664,9 @@
     "Username" : {
 
     },
+    "Uwaga: wybrany szablon używa zmiennej {{tracking_number}}, a pole listu przewozowego jest puste." : {
+
+    },
     "Value" : {
 
     },
@@ -3474,6 +3691,9 @@
     "Warn before sending when attachment is mentioned but missing" : {
 
     },
+    "Wątek odpowiedzi:" : {
+
+    },
     "Wczytywanie SERWISOWY2026.xlsm (Serwisy)..." : {
 
     },
@@ -3481,6 +3701,9 @@
 
     },
     "Windows Excel COM Bridge" : {
+
+    },
+    "Włącz połączenie z Bridge w Settings -> RMA Bridge." : {
 
     },
     "Włącz połączenie z Windows Excel COM Bridge i skonfiguruj adres serwera oraz token API w Settings -> RMA Bridge." : {
@@ -3514,10 +3737,25 @@
         }
       }
     },
+    "Wybrany klient nie ma obecnie wierszy ze statusem 'Gotowe do odbioru'." : {
+
+    },
     "Wyczyść" : {
 
     },
+    "Wydanie" : {
+
+    },
+    "Wydanie / Wysyłka" : {
+
+    },
+    "Wydanie i wysyłka RMA" : {
+
+    },
     "Wykryto zmiany w cytowanej historii" : {
+
+    },
+    "Wysłana zostanie 1 odpowiedź do wybranego wątku, a wszystkie powiązane tickety (%lld) otrzymają status Closed." : {
 
     },
     "Wyszukaj brakujące Part Number" : {
@@ -3538,16 +3776,31 @@
     "Zamknij" : {
 
     },
+    "Zamknij okno" : {
+
+    },
     "Zamknij pozycje" : {
 
     },
     "Zamknij pozycje klienta" : {
 
     },
+    "Zamknij w Excelu (Zakończone + dzisiejsza data)" : {
+
+    },
     "Zapisano PDF i DOCX w folderze Rozliczenia." : {
 
     },
     "Zapisz w Excelu (%lld)" : {
+
+    },
+    "Zatwierdź wydanie" : {
+
+    },
+    "Zaznacz te RMA" : {
+
+    },
+    "Zaznacz wszystkie" : {
 
     },
     "Zaznaczono: %lld wierszy (%@) — Ctrl+;: dziś | Cmd+V: wklej | Cmd+Z: cofnij" : {

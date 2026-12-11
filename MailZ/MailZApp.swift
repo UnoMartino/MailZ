@@ -80,6 +80,13 @@ struct MailZApp: App {
         }
         .defaultSize(width: 760, height: 620)
 
+        WindowGroup("Wydanie / Wysyłka", id: "dispatch-rma", for: DispatchWindowContext.self) { $context in
+            DispatchRMAWindowView(context: context ?? DispatchWindowContext())
+                .environment(appEnvironment)
+                .modifier(AppLocaleModifier(language: language))
+        }
+        .defaultSize(width: 840, height: 760)
+
         Settings {
             SettingsView()
                 .environment(appEnvironment)

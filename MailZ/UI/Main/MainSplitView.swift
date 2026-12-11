@@ -183,6 +183,22 @@ struct MainSplitView: View {
                     .disabled(rmaController.isMutating)
 
                     Button {
+                        let readySelection = rmaController.selectedRecords
+                            .filter { $0.status == "Gotowe do odbioru" }
+                            .map(\.rmaNumber)
+                        openWindow(
+                            id: "dispatch-rma",
+                            value: DispatchWindowContext(
+                                clientName: clientTarget,
+                                preselectedRmaNumbers: readySelection
+                            )
+                        )
+                    } label: {
+                        Label("Wydanie", systemImage: "shippingbox")
+                    }
+                    .help("Otwórz kreator Wydanie / Wysyłka (CRS, wydruk RICOH, list przewozowy, mail)")
+
+                    Button {
                         if let clientTarget {
                             rmaController.crsClientTarget = clientTarget
                         }

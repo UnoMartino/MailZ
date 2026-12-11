@@ -331,14 +331,22 @@ struct QuickReplyBarView: View {
         .onChange(of: rebuildHistory) { _, newValue in
             if newValue { includeFullThreadHistory = false }
         }
-        .onChange(of: env.pendingQuickReplyAttachmentURLs) { _, urls in
-            guard !urls.isEmpty else { return }
-            isExpanded = true
-            for url in urls {
-                addAttachment(from: url)
-            }
-            env.pendingQuickReplyAttachmentURLs.removeAll()
+        .onAppear {
+            drainPendingQuickReplyAttachments()
         }
+        .onChange(of: env.pendingQuickReplyAttachmentURLs) { _, _ in
+            drainPendingQuickReplyAttachments()
+        }
+    }
+
+    private func drainPendingQuickReplyAttachments() {
+        let urls = env.pendingQuickReplyAttachmentURLs
+        guard !urls.isEmpty else { return }
+        isExpanded = true
+        for url in urls {
+            addAttachment(from: url)
+        }
+        env.pendingQuickReplyAttachmentURLs.removeAll()
     }
 
     private var attachmentsStrip: some View {

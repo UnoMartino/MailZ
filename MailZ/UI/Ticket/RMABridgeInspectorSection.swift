@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RMABridgeInspectorSection: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(\.openWindow) private var openWindow
 
     let ticket: Ticket
     let notes: [TicketNote]
@@ -156,6 +157,27 @@ struct RMABridgeInspectorSection: View {
                     .controlSize(.small)
 
                     if !activeClientName.isEmpty {
+                        Button {
+                            let readyRMAs = activeRecords
+                                .filter { $0.status == "Gotowe do odbioru" }
+                                .map(\.rmaNumber)
+                            openWindow(
+                                id: "dispatch-rma",
+                                value: DispatchWindowContext(
+                                    clientName: activeClientName,
+                                    preselectedRmaNumbers: readyRMAs,
+                                    preferredTicketId: ticket.id,
+                                    preferredThreadId: ticket.threadId
+                                )
+                            )
+                        } label: {
+                            Label("Wydanie", systemImage: "shippingbox")
+                                .font(.caption2)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                        .help("Otwórz okno Wydanie / Wysyłka dla \(activeClientName)")
+
                         Button {
                             showCRSSheet = true
                         } label: {
