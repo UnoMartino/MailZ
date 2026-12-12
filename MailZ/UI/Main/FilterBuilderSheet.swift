@@ -196,6 +196,7 @@ struct FilterBuilderSheet: View {
                     .padding(.vertical, 6)
             } else {
                 ForEach($workingSpec.conditions) { $condition in
+                    let conditionID = condition.id
                     FilterConditionRowView(
                         condition: $condition,
                         accounts: accounts,
@@ -204,7 +205,7 @@ struct FilterBuilderSheet: View {
                             workingSpec.conditions.append(FilterCondition(field: .anyText))
                         },
                         onRemove: {
-                            workingSpec.conditions.removeAll { $0.id == condition.id }
+                            workingSpec.conditions.removeAll { $0.id == conditionID }
                         }
                     )
                 }

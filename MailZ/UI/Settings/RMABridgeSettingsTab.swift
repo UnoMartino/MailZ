@@ -105,17 +105,19 @@ struct RMABridgeSettingsTab: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
-                    ForEach($store.data.clientDispatchProfiles) { $profile in
+                    ForEach(store.data.clientDispatchProfiles) { profile in
+                        let binding = profileBinding(for: profile)
+                        let profileID = profile.id
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(spacing: 8) {
-                                TextField("Client name (e.g. Cloudferro)", text: $profile.clientName)
+                                TextField("Client name (e.g. Cloudferro)", text: binding.clientName)
                                     .textFieldStyle(.roundedBorder)
 
                                 if !env.excelRMAController.distinctClients.isEmpty {
                                     Menu {
                                         ForEach(env.excelRMAController.distinctClients, id: \.self) { name in
                                             Button(name) {
-                                                profile.clientName = name
+                                                binding.clientName.wrappedValue = name
                                             }
                                         }
                                     } label: {
@@ -126,7 +128,7 @@ struct RMABridgeSettingsTab: View {
                                 }
 
                                 Button(role: .destructive) {
-                                    store.data.clientDispatchProfiles.removeAll { $0.id == profile.id }
+                                    store.data.clientDispatchProfiles.removeAll { $0.id == profileID }
                                 } label: {
                                     Image(systemName: "trash")
                                 }
@@ -135,14 +137,14 @@ struct RMABridgeSettingsTab: View {
                             }
 
                             HStack(spacing: 12) {
-                                Picker("CRS", selection: $profile.crsMode) {
+                                Picker("CRS", selection: binding.crsMode) {
                                     ForEach(DispatchCRSMode.allCases) { mode in
                                         Text(mode.displayTitle).tag(mode)
                                     }
                                 }
                                 .frame(width: 170)
 
-                                Picker("Mail Template", selection: $profile.emailTemplateShortcut) {
+                                Picker("Mail Template", selection: binding.emailTemplateShortcut) {
                                     Text("Bez maila").tag("")
                                     ForEach(templates) { tpl in
                                         Text("\(tpl.shortcut) — \(tpl.title)").tag(tpl.shortcut)
@@ -151,16 +153,16 @@ struct RMABridgeSettingsTab: View {
                             }
 
                             HStack(spacing: 16) {
-                                Toggle("Print CRS", isOn: $profile.autoPrintCRS)
+                                Toggle("Print CRS", isOn: binding.autoPrintCRS)
                                     .toggleStyle(.checkbox)
 
-                                Stepper("Copies: \(profile.printCopies)", value: $profile.printCopies, in: 1...10)
-                                    .disabled(!profile.autoPrintCRS)
+                                Stepper("Copies: \(binding.wrappedValue.printCopies)", value: binding.printCopies, in: 1...10)
+                                    .disabled(!binding.wrappedValue.autoPrintCRS)
 
-                                Toggle("Sync SN", isOn: $profile.syncSerialsOnClose)
+                                Toggle("Sync SN", isOn: binding.syncSerialsOnClose)
                                     .toggleStyle(.checkbox)
 
-                                Toggle("Close Tickets", isOn: $profile.closeMailZTickets)
+                                Toggle("Close Tickets", isOn: binding.closeMailZTickets)
                                     .toggleStyle(.checkbox)
                             }
                             .font(.caption)
@@ -188,6 +190,20 @@ struct RMABridgeSettingsTab: View {
             apiToken = env.rmaBridge.loadToken()
             templates = (try? await env.assetRepository.fetchAllCannedResponses()) ?? []
         }
+    }
+
+    private func profileBinding(for profile: ClientDispatchProfile) -> Binding<ClientDispatchProfile> {
+        let profileID = profile.id
+        return Binding(
+            get: {
+                env.settingsStore.data.clientDispatchProfiles.first(where: { $0.id == profileID }) ?? profile
+            },
+            set: { updated in
+                if let index = env.settingsStore.data.clientDispatchProfiles.firstIndex(where: { $0.id == profileID }) {
+                    env.settingsStore.data.clientDispatchProfiles[index] = updated
+                }
+            }
+        )
     }
 
     @ViewBuilder
